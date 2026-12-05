@@ -16,7 +16,7 @@ QR-based equipment verification, public complaint portal, TAT tracking, technici
 - Mobile-friendly, works offline in demo mode
 
 ## Go live
-1. **Supabase:** open SQL Editor → paste `supabase/setup.sql` → Run (safe to re-run; tables use the `meq_` prefix; already includes the documents module). Existing installs only need `supabase/002_documents.sql`.
+1. **Supabase:** open SQL Editor → paste `supabase/setup.sql` → Run (safe to re-run; tables use the `meq_` prefix; already includes the documents module). Existing installs only need `supabase/002_documents.sql`. Demo ke liye 4 sample machines chahiye toh `supabase/004_demo_machines.sql` bhi run karo.
 2. In `index.html`, fill `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `MEQ_CONFIG` at the top.
 3. Deploy this repo on **Vercel** (framework: *Other*, no build command).
 4. Log in → **Settings → QR & Public Link** → paste the Vercel URL → print QR labels.

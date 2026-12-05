@@ -2145,7 +2145,7 @@ const PM_DEFAULTS = {"Default": ["Visual inspection: body, casing, knobs and dis
 const localDay = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const addDays = (iso, n) => { const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number); const t = new Date(y, m - 1, d + n); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
 const LocalDB = (() => {
-  const KEY = 'meq_demo_db_v1';
+  const KEY = 'meq_demo_db_v2';
   const nowISO = () => new Date().toISOString();
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id' + Date.now() + Math.random().toString(16).slice(2));
   const fail = code => { throw new Error(code); };
@@ -2154,13 +2154,17 @@ const LocalDB = (() => {
     const t = nowISO(); const d = n => { const x = new Date(); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
     const mk = (id, o) => Object.assign({ id, created_at: t, updated_at: t, img_front:'', img_back:'', img_label:'', consumables:'', calibration_done:'', last_maint:'' }, o);
     return {
-      eqSeq: 100004, cSeq: 1, sessions: {},
+      eqSeq: 100008, cSeq: 1, sessions: {},
       settings: { tat_critical: 24, tat_noncritical: 72, remind_days_maint: 7, remind_days_cal: 15, remind_days_contract: 30, public_base_url: '', popup_on_login: true, poll_minutes: 1, qr_label_size: 'medium', qr_per_row: 3, qr_show_location: true, pm_interval_days: 90, cal_interval_days: 365, escalation_name: '', escalation_mobile: '', escalation_after_hours: 24 },
       users: [1,2,3].map(n => ({ id: uid(), role:'admin', name:'Admin ' + n, post:'Administrator', mobile:'', username:'admin' + n, pin:'Chirayu@' + n, active:true, created_at:t })),
       equipment: [
         mk('100001', { name:'GE MRI Scanner', category:'Imaging', manufacturer:'GE Healthcare', model:'Discovery MR750', serial:'MRI-9921', department:'Radiology', location:'Room 104', status:'Operational', contract_type:'CMC', contract_from:'2025-01-01', contract_to:'2027-12-31', criticality:'Critical', consumables:'MRI coils, ear plugs', next_maint:d(4), next_calibration:d(60) }),
         mk('100002', { name:'Dräger Ventilator Evita', category:'Critical Care', manufacturer:'Dräger', model:'Evita V300', serial:'DRG-441', department:'ICU / Critical Care', location:'ICU Bed 04', status:'In Maintenance', contract_type:'AMC', contract_from:'2025-04-01', contract_to:d(20), criticality:'Critical', consumables:'Breathing circuits, filters', next_maint:d(30), next_calibration:d(9) }),
-        mk('100003', { name:'Philips Defibrillator', category:'Life Support', manufacturer:'Philips', model:'HeartStart XL', serial:'PH-8832', department:'Emergency / Casualty', location:'ER Bay 1', status:'Operational', contract_type:'Under Warranty', contract_from:'2025-05-10', contract_to:'2027-05-10', criticality:'Non-Critical', consumables:'Defib pads, battery', next_maint:d(80), next_calibration:d(110) })
+        mk('100003', { name:'Philips Defibrillator', category:'Life Support', manufacturer:'Philips', model:'HeartStart XL', serial:'PH-8832', department:'Emergency / Casualty', location:'ER Bay 1', status:'Operational', contract_type:'Under Warranty', contract_from:'2025-05-10', contract_to:'2027-05-10', criticality:'Non-Critical', consumables:'Defib pads, battery', next_maint:d(80), next_calibration:d(110) }),
+        mk('100004', { name:'Mindray Patient Monitor', category:'Monitoring', manufacturer:'Mindray', model:'BeneView T8', serial:'DEMO-MR-T8-001', department:'ICU / Critical Care', location:'ICU Bed 07', status:'Operational', contract_type:'AMC', contract_from:d(-200), contract_to:d(165), criticality:'Critical', consumables:'SpO2 probe, ECG leads, NIBP cuff', last_maint:d(-85), next_maint:d(5), calibration_done:d(-300), next_calibration:d(65) }),
+        mk('100005', { name:'Fresenius Dialysis Machine', category:'Therapeutic', manufacturer:'Fresenius Medical Care', model:'4008S', serial:'DEMO-FMC-4008-002', department:'Dialysis', location:'Dialysis Unit, Station 2', status:'In Maintenance', contract_type:'CMC', contract_from:d(-340), contract_to:d(25), criticality:'Critical', consumables:'Dialyzer, bloodlines, bicarb cartridge', last_maint:d(-60), next_maint:d(30), calibration_done:d(-355), next_calibration:d(10) }),
+        mk('100006', { name:'Sysmex Hematology Analyzer', category:'Laboratory', manufacturer:'Sysmex', model:'XN-1000', serial:'DEMO-SYS-XN-003', department:'Central Lab', location:'Central Lab, Hematology Section', status:'Operational', contract_type:'Under Warranty', contract_from:d(-120), contract_to:d(610), criticality:'Non-Critical', consumables:'Reagent packs, control blood', last_maint:d(-30), next_maint:d(60), calibration_done:d(-120), next_calibration:d(245) }),
+        mk('100007', { name:'Tuttnauer Steam Autoclave', category:'Sterilization', manufacturer:'Tuttnauer', model:'3870 ELV', serial:'DEMO-TUT-3870-004', department:'CSSD', location:'CSSD Room 2', status:'Out of Service', contract_type:'AMC', contract_from:d(-380), contract_to:d(-15), criticality:'Non-Critical', consumables:'Door gasket, indicator tapes', last_maint:d(-100), next_maint:d(-10), calibration_done:d(-380), next_calibration:d(-15) })
       ],
       complaints: []
     };
@@ -3425,7 +3429,7 @@ function medEquipApp() {
     copyText(t) { const done = () => this.toast('Copied to clipboard'); if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, () => this.fallbackCopy(t)); else this.fallbackCopy(t); },
     fallbackCopy(t) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); this.toast('Copied to clipboard'); } catch (e) {} a.remove(); },
     async testConnection() { const t0 = performance.now(); try { await Backend.call('me', { p_token: this.token }); this.conn = true; this.connMs = Math.round(performance.now() - t0); this.toast('Connection OK'); } catch (e) { this.conn = false; this.toast(friendlyError(e), 'error'); } },
-    resetDemo() { if (!confirm('Delete all demo data and start fresh?')) return; try { localStorage.removeItem('meq_demo_db_v1'); localStorage.removeItem('meq_token'); } catch (e) {} location.reload(); },
+    resetDemo() { if (!confirm('Delete all demo data and start fresh?')) return; try { localStorage.removeItem('meq_demo_db_v2'); localStorage.removeItem('meq_token'); } catch (e) {} location.reload(); },
     notifText() { if (!('Notification' in window)) return 'Not supported in this browser'; return ({ granted: 'Allowed — you will be notified of new complaints', denied: 'Blocked — allow it from browser settings', default: 'Not enabled yet' })[Notification.permission]; },
     async enableNotifications() {
       if (!('Notification' in window)) return this.toast('Notifications are not supported in this browser.', 'warn');
