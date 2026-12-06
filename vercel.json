@@ -18,11 +18,11 @@
     },
     {
       "source": "/qr",
-      "destination": "/app.html"
+      "destination": "/qr.html"
     },
     {
       "source": "/qr/",
-      "destination": "/app.html"
+      "destination": "/qr.html"
     },
     {
       "source": "/master",

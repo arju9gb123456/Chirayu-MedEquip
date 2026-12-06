@@ -47,13 +47,10 @@
            portalTitle: 'IT Asset Verification Portal', photosRequired: false, defaultCriticality: 'Non-Critical',
            demoLogin: 'itadmin1 / ChirayuIT@1' }
   };
-  /* QR Studio = IT data, opens straight on QR Labels (same logins as /it) */
-  window.MEQ_MODULES.qr = Object.assign({}, window.MEQ_MODULES.it, { path: '/qr', short: 'QR Studio', studio: true, icon: 'fa-qrcode',
-    APP_NAME: 'Chirayu QR Studio', APP_TAGLINE: 'IT Asset QR & Barcode Labels', portalTitle: 'IT Asset QR Studio' });
   (function () {
     var q = (new URLSearchParams(location.search).get('m') || '').toLowerCase();
     var p = location.pathname.toLowerCase();
-    var k = window.MEQ_MODULES[q] ? q : (/^\/it(\/|$)/.test(p) ? 'it' : /^\/qr(\/|$)/.test(p) ? 'qr' : 'bme');
+    var k = window.MEQ_MODULES[q] ? q : (/^\/it(\/|$)/.test(p) ? 'it' : 'bme');
     var M = window.MEQ_MODULE = window.MEQ_MODULES[k];
     window.MEQ_CONFIG.APP_NAME = M.APP_NAME; window.MEQ_CONFIG.APP_TAGLINE = M.APP_TAGLINE;
     document.title = M.APP_NAME + ' – ' + M.APP_TAGLINE;

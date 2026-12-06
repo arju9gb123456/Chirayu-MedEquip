@@ -11,6 +11,7 @@
   /* Old / root QR codes: /?id=100001 → open the right module */
   (function () {
     var q = new URLSearchParams(location.search);
+    if (q.get('a')) { location.replace('/qr' + location.search + location.hash); return; }
     if (q.get('id') || q.get('rate')) {
       var m = (q.get('m') || '').toLowerCase() === 'it' ? '/it' : '/biomedical';
       location.replace(m + location.search + location.hash);
@@ -89,14 +90,14 @@
     </a>
     <a class="card qr" href="/qr">
       <div class="ic"><i class="fa-solid fa-qrcode"></i></div>
-      <h3>Chirayu QR Studio</h3><div class="sub">IT asset labels</div>
+      <h3>Chirayu AssetQR</h3><div class="sub">Dynamic QR asset register</div>
       <ul>
-        <li><i class="fa-solid fa-tags"></i>Create QR + barcode for every item</li>
-        <li><i class="fa-solid fa-print"></i>ST-18 sticker sheet printing</li>
-        <li><i class="fa-solid fa-camera"></i>Scan sticker → edit → saved live</li>
+        <li><i class="fa-solid fa-lock"></i>Permanent QR — data edit, QR same</li>
+        <li><i class="fa-solid fa-file-excel"></i>Excel import, har sheet = category</li>
+        <li><i class="fa-solid fa-print"></i>ST-18 labels · Admin &amp; Staff login</li>
       </ul>
-      <span class="go">Open QR Studio <i class="fa-solid fa-arrow-right"></i></span>
-      <span class="link">/qr · same login as IT</span>
+      <span class="go">Open AssetQR <i class="fa-solid fa-arrow-right"></i></span>
+      <span class="link">/qr</span>
     </a>
     <a class="card ms" href="/master">
       <div class="ic"><i class="fa-solid fa-crown"></i></div>

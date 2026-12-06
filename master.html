@@ -18,7 +18,11 @@
     SUPABASE_ANON_KEY: 'sb_publishable_qWMSa3gU7c7nN5a8HH_J_A_n2tZh18p',
     MODULES: [
       { key: 'bme', name: 'Chirayu MedEquip', short: 'Biomedical', path: '/biomedical', icon: 'fa-stethoscope', color: 'teal' },
-      { key: 'it',  name: 'Chirayu IT Helpdesk', short: 'IT', path: '/it', icon: 'fa-computer', color: 'sky' }
+      { key: 'it',  name: 'Chirayu IT Helpdesk', short: 'IT', path: '/it', icon: 'fa-computer', color: 'sky' },
+      { key: 'aqr', name: 'Chirayu AssetQR', short: 'AssetQR', path: '/qr', icon: 'fa-qrcode', color: 'violet',
+        stats: [['assets', 'Assets', ''], ['working', 'Working', 'text-emerald-700'], ['issues', 'Not working / repair', 'text-amber-700'],
+                ['categories', 'Categories', 'text-sky-700'], ['updated_7d', 'Updated 7 days', ''], ['staff', 'Staff users', '']],
+        foot: [['admins', 'admins', 'fa-user-shield']], last: 'last_change' }
     ]
   };
 </script>
@@ -52,7 +56,7 @@
   <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
     <a href="/" class="flex items-center gap-3 min-w-0">
       <img src="/logo.jpg" class="w-11 h-11 object-contain bg-white border rounded-xl p-0.5" alt="">
-      <div class="min-w-0"><h1 class="font-extrabold leading-tight truncate"><i class="fa-solid fa-crown text-amber-600 mr-1"></i>Master Panel</h1><p class="text-[11px] text-gray-500 truncate">Chirayu Platform · Biomedical + IT</p></div>
+      <div class="min-w-0"><h1 class="font-extrabold leading-tight truncate"><i class="fa-solid fa-crown text-amber-600 mr-1"></i>Master Panel</h1><p class="text-[11px] text-gray-500 truncate">Chirayu Platform · Biomedical + IT + AssetQR</p></div>
     </a>
     <div x-show="me" x-cloak class="flex items-center gap-2">
       <span class="hidden sm:inline text-sm font-semibold" x-text="me?.name"></span>
@@ -93,32 +97,26 @@
 
     <section>
       <h2 class="font-extrabold text-lg mb-3"><i class="fa-solid fa-layer-group text-amber-600 mr-2"></i>Modules</h2>
-      <div class="grid md:grid-cols-2 gap-5">
+      <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
         <template x-for="m in cfg.MODULES" :key="m.key">
           <div class="card overflow-hidden">
-            <div class="p-5 flex items-center gap-4 text-white" :class="m.color === 'sky' ? 'bg-gradient-to-r from-sky-700 to-sky-500' : 'bg-gradient-to-r from-teal-700 to-teal-500'">
+            <div class="p-5 flex items-center gap-4 text-white" :class="m.color === 'sky' ? 'bg-gradient-to-r from-sky-700 to-sky-500' : m.color === 'violet' ? 'bg-gradient-to-r from-violet-700 to-violet-500' : 'bg-gradient-to-r from-teal-700 to-teal-500'">
               <span class="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center text-xl"><i class="fa-solid" :class="m.icon"></i></span>
               <div class="min-w-0"><div class="font-extrabold text-lg truncate" x-text="m.name"></div><div class="text-xs opacity-90 font-mono" x-text="origin + m.path"></div></div>
             </div>
             <div class="p-5 space-y-4">
               <div class="grid grid-cols-3 gap-2">
-                <div class="stat"><b x-text="ov[m.key]?.equipment ?? '—'"></b><span>Equipment</span></div>
-                <div class="stat"><b class="text-emerald-700" x-text="ov[m.key]?.operational ?? '—'"></b><span>Working</span></div>
-                <div class="stat"><b class="text-amber-700" x-text="ov[m.key]?.down ?? '—'"></b><span>Down</span></div>
-                <div class="stat"><b class="text-sky-700" x-text="ov[m.key]?.open ?? '—'"></b><span>Open complaints</span></div>
-                <div class="stat"><b class="text-red-700" x-text="ov[m.key]?.overdue ?? '—'"></b><span>Overdue</span></div>
-                <div class="stat"><b x-text="ov[m.key]?.today ?? '—'"></b><span>Last 24 h</span></div>
+                <template x-for="st in statsOf(m)" :key="st[0]">
+                  <div class="stat"><b :class="st[2]" x-text="ov[m.key]?.[st[0]] ?? '—'"></b><span x-text="st[1]"></span></div>
+                </template>
               </div>
               <div class="text-xs text-gray-500 flex flex-wrap gap-x-4 gap-y-1">
-                <span><i class="fa-solid fa-user-shield mr-1"></i><b x-text="ov[m.key]?.admins ?? 0"></b> admins</span>
-                <span><i class="fa-solid fa-user-gear mr-1"></i><b x-text="ov[m.key]?.technicians ?? 0"></b> technicians</span>
-                <span><i class="fa-solid fa-circle-check mr-1"></i><b x-text="ov[m.key]?.closed ?? 0"></b> closed</span>
-                <span x-show="ov[m.key]?.last_complaint"><i class="fa-regular fa-clock mr-1"></i>last complaint <b x-text="ago(ov[m.key]?.last_complaint)"></b></span>
+                <template x-for="f in footOf(m)" :key="f[0]"><span><i class="fa-solid mr-1" :class="f[2]"></i><b x-text="ov[m.key]?.[f[0]] ?? 0"></b> <span x-text="f[1]"></span></span></template>
+                <span x-show="ov[m.key]?.[m.last || 'last_complaint']"><i class="fa-regular fa-clock mr-1"></i><span x-text="m.key === 'aqr' ? 'last change' : 'last complaint'"></span> <b x-text="ago(ov[m.key]?.[m.last || 'last_complaint'])"></b></span>
               </div>
               <div class="flex flex-wrap gap-2">
                 <button class="btn btn-primary" @click="openModule(m)" :disabled="opening === m.key"><i class="fa-solid" :class="opening === m.key ? 'fa-spinner fa-spin' : 'fa-right-to-bracket'"></i>Open as Master</button>
                 <a class="btn btn-soft" :href="m.path" target="_blank" rel="noopener"><i class="fa-solid fa-globe"></i>Public page</a>
-                <button x-show="m.key === 'it'" class="btn btn-soft" @click="openModule({ key: 'it', path: '/qr' })"><i class="fa-solid fa-qrcode text-violet-600"></i>QR Studio</button>
               </div>
               <p class="text-[11px] text-gray-400">“Open as Master” logs you in as full admin of this module — edit equipment, complaints, users, PINs and settings.</p>
             </div>
@@ -148,7 +146,7 @@
         <h2 class="font-extrabold"><i class="fa-solid fa-database text-amber-600 mr-2"></i>Database &amp; account</h2>
         <button class="btn btn-soft w-full justify-start" @click="openPin()"><i class="fa-solid fa-key"></i>Change my password</button>
         <a class="btn btn-soft w-full justify-start" :href="dbUrl" target="_blank" rel="noopener"><i class="fa-solid fa-table"></i>Open Supabase table editor</a>
-        <p class="text-[11px] text-gray-500">Raw tables: <code>meq_*</code> = Biomedical, <code>mit_*</code> = IT, <code>app_*</code> = Master. Prefer editing inside the modules — every change there is written to the audit log.</p>
+        <p class="text-[11px] text-gray-500">Raw tables: <code>meq_*</code> = Biomedical, <code>mit_*</code> = IT, <code>aqr_*</code> = AssetQR, <code>app_*</code> = Master. Prefer editing inside the modules — every change there is written to the audit log.</p>
       </div>
     </section>
   </div>
@@ -251,6 +249,8 @@ function master() {
       await this.guard(async () => { await this.rpc('app_master_change_pin', { p_token: this.token, p_old: this.pin.old, p_new: this.pin.n1 }); this.pin = null; this.defaultWarn = false; this.toast('Password updated'); });
       this.busy = false;
     },
+    statsOf(m) { return m.stats || [['equipment', 'Equipment', ''], ['operational', 'Working', 'text-emerald-700'], ['down', 'Down', 'text-amber-700'], ['open', 'Open complaints', 'text-sky-700'], ['overdue', 'Overdue', 'text-red-700'], ['today', 'Last 24 h', '']]; },
+    footOf(m) { return m.foot || [['admins', 'admins', 'fa-user-shield'], ['technicians', 'technicians', 'fa-user-gear'], ['closed', 'closed', 'fa-circle-check']]; },
     ago(t) { if (!t) return ''; const s = (Date.now() - new Date(t).getTime()) / 1000; if (s < 3600) return Math.max(1, Math.round(s / 60)) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' d ago'; }
   };
 }
