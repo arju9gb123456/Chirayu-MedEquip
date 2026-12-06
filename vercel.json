@@ -1,13 +1,47 @@
 {
   "rewrites": [
-    { "source": "/biomedical", "destination": "/app.html" },
-    { "source": "/biomedical/", "destination": "/app.html" },
-    { "source": "/it", "destination": "/app.html" },
-    { "source": "/it/", "destination": "/app.html" },
-    { "source": "/master", "destination": "/master.html" },
-    { "source": "/master/", "destination": "/master.html" }
+    {
+      "source": "/biomedical",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/biomedical/",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/it",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/it/",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/qr",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/qr/",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/master",
+      "destination": "/master.html"
+    },
+    {
+      "source": "/master/",
+      "destination": "/master.html"
+    }
   ],
   "headers": [
-    { "source": "/master(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }
+    {
+      "source": "/master(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    }
   ]
 }

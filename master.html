@@ -118,6 +118,7 @@
               <div class="flex flex-wrap gap-2">
                 <button class="btn btn-primary" @click="openModule(m)" :disabled="opening === m.key"><i class="fa-solid" :class="opening === m.key ? 'fa-spinner fa-spin' : 'fa-right-to-bracket'"></i>Open as Master</button>
                 <a class="btn btn-soft" :href="m.path" target="_blank" rel="noopener"><i class="fa-solid fa-globe"></i>Public page</a>
+                <button x-show="m.key === 'it'" class="btn btn-soft" @click="openModule({ key: 'it', path: '/qr' })"><i class="fa-solid fa-qrcode text-violet-600"></i>QR Studio</button>
               </div>
               <p class="text-[11px] text-gray-400">“Open as Master” logs you in as full admin of this module — edit equipment, complaints, users, PINs and settings.</p>
             </div>

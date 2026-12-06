@@ -47,10 +47,13 @@
            portalTitle: 'IT Asset Verification Portal', photosRequired: false, defaultCriticality: 'Non-Critical',
            demoLogin: 'itadmin1 / ChirayuIT@1' }
   };
+  /* QR Studio = IT data, opens straight on QR Labels (same logins as /it) */
+  window.MEQ_MODULES.qr = Object.assign({}, window.MEQ_MODULES.it, { path: '/qr', short: 'QR Studio', studio: true, icon: 'fa-qrcode',
+    APP_NAME: 'Chirayu QR Studio', APP_TAGLINE: 'IT Asset QR & Barcode Labels', portalTitle: 'IT Asset QR Studio' });
   (function () {
     var q = (new URLSearchParams(location.search).get('m') || '').toLowerCase();
     var p = location.pathname.toLowerCase();
-    var k = window.MEQ_MODULES[q] ? q : (/^\/it(\/|$)/.test(p) ? 'it' : 'bme');
+    var k = window.MEQ_MODULES[q] ? q : (/^\/it(\/|$)/.test(p) ? 'it' : /^\/qr(\/|$)/.test(p) ? 'qr' : 'bme');
     var M = window.MEQ_MODULE = window.MEQ_MODULES[k];
     window.MEQ_CONFIG.APP_NAME = M.APP_NAME; window.MEQ_CONFIG.APP_TAGLINE = M.APP_TAGLINE;
     document.title = M.APP_NAME + ' – ' + M.APP_TAGLINE;
@@ -2657,9 +2660,9 @@ function medEquipApp() {
     },
     async afterLogin(navigate) {
       await this.refresh(true);
-      if (navigate || ['admin', 'tech'].includes(location.hash.replace('#', ''))) { this.route = this.isAdmin ? 'admin' : 'tech'; this.adminTab = 'dashboard'; }
+      if (navigate || ['admin', 'tech'].includes(location.hash.replace('#', ''))) { this.route = this.isAdmin ? 'admin' : 'tech'; this.adminTab = MOD.studio ? 'qr' : 'dashboard'; }
       this.buildReminders();
-      if (this.reminders.length && !this.isSnoozed() && this.settings.popup_on_login !== false) this.showReminder = true;
+      if (!MOD.studio && this.reminders.length && !this.isSnoozed() && this.settings.popup_on_login !== false) this.showReminder = true;
       this.startPolling();
     },
     async logout() { try { await Backend.call('logout', { p_token: this.token }); } catch (e) {} this.forceLogout(); this.toast('Logged out'); },
@@ -3566,7 +3569,7 @@ function medEquipApp() {
 
     /* --------------------------------- settings --------------------------------- */
     get settingsDirty() { return ['tat_critical','tat_noncritical','remind_days_maint','remind_days_cal','remind_days_contract','public_base_url','popup_on_login','poll_minutes','qr_label_size','qr_per_row','qr_show_location','pm_interval_days','cal_interval_days','escalation_name','escalation_mobile','escalation_after_hours','private_fields','label_layout','label_barcode','label_header','label_show_name','label_skip','label_off_x','label_off_y'].some(k => String(this.settingsForm[k] ?? '') !== String(this.settings[k] ?? '')); },
-    get autoBaseUrl() { return /^https?:$/.test(location.protocol) ? location.origin + location.pathname : ''; },
+    get autoBaseUrl() { return /^https?:$/.test(location.protocol) ? location.origin + (MOD.studio ? '/it' : location.pathname) : ''; },
     get urlCheck() {
       const u = String(this.settingsForm.public_base_url || '').trim();
       if (!u) return this.autoBaseUrl ? { ok: true, msg: 'Empty — this page\'s URL will be used: ' + this.autoBaseUrl } : { ok: false, msg: 'Empty — QR codes will contain only the ID (works with the in-app scanner only).' };
@@ -3600,7 +3603,7 @@ function medEquipApp() {
     desktopNotify(title, body) { try { if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body, icon: CONFIG.LOGO }); } catch (e) {} },
 
     /* ------------------------------------ QR ------------------------------------ */
-    get qrBase() { const s = String(this.settings.public_base_url || CONFIG.PUBLIC_BASE_URL || '').trim(); if (s) return s; return /^https?:$/.test(location.protocol) ? location.origin + location.pathname : ''; },
+    get qrBase() { const s = String(this.settings.public_base_url || CONFIG.PUBLIC_BASE_URL || '').trim(); if (s) return s; return /^https?:$/.test(location.protocol) ? location.origin + (MOD.studio ? '/it' : location.pathname) : ''; },
     qrText(id, base) { base = base === undefined ? this.qrBase : base; if (!base) return String(id); return base.split('#')[0].split('?')[0] + '?id=' + id + (MOD.key === 'it' ? '&m=it' : ''); },
     qrImg(text, cell = 6) { if (!window.qrcode) throw new Error('QR library failed to load'); const q = window.qrcode(0, 'M'); q.addData(String(text)); q.make(); return q.createDataURL(cell, 2); },
     drawQR(el, id, base) {
