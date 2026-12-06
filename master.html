@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#b45309">
+<meta name="robots" content="noindex">
+<title>Master Panel – Chirayu Platform</title>
+<link rel="icon" type="image/jpeg" href="/logo.jpg">
+
+<!-- =====================================================================
+     CONFIG — same Supabase project as app.html (publishable key only).
+     NEVER put a secret / service_role key here.
+     ===================================================================== -->
+<script>
+  window.MASTER_CONFIG = {
+    SUPABASE_URL: 'https://iuyjxceqlxorzyvuvrgi.supabase.co',
+    SUPABASE_ANON_KEY: 'sb_publishable_qWMSa3gU7c7nN5a8HH_J_A_n2tZh18p',
+    MODULES: [
+      { key: 'bme', name: 'Chirayu MedEquip', short: 'Biomedical', path: '/biomedical', icon: 'fa-stethoscope', color: 'teal' },
+      { key: 'it',  name: 'Chirayu IT Helpdesk', short: 'IT', path: '/it', icon: 'fa-computer', color: 'sky' }
+    ]
+  };
+</script>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script>tailwind.config = { theme: { extend: { fontFamily: { sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'], mono: ['"JetBrains Mono"', 'monospace'] } } } };</script>
+<style>
+  [x-cloak]{display:none!important}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:1rem;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .inp{width:100%;padding:.6rem .8rem;border:1px solid #d1d5db;border-radius:.65rem;font-size:.9rem;background:#fff}
+  .inp:focus{outline:none;border-color:#d97706;box-shadow:0 0 0 3px rgba(217,119,6,.18)}
+  .lbl{display:block;font-size:.75rem;font-weight:600;color:#374151;margin-bottom:.3rem}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;padding:.6rem 1rem;border-radius:.65rem;font-size:.825rem;font-weight:600;white-space:nowrap;transition:all .15s}
+  .btn:disabled{opacity:.5;cursor:not-allowed}.btn:not(:disabled):hover{transform:translateY(-1px)}
+  .btn-primary{background:#b45309;color:#fff}.btn-primary:hover:not(:disabled){background:#92400e}
+  .btn-soft{background:#f1f5f9;color:#334155}.btn-soft:hover:not(:disabled){background:#e2e8f0}
+  .btn-danger{background:#fef2f2;color:#b91c1c}.btn-sm{padding:.4rem .7rem;font-size:.75rem}
+  .pill{display:inline-flex;align-items:center;gap:.25rem;padding:.18rem .55rem;border-radius:999px;font-size:.7rem;font-weight:700}
+  .stat{border-radius:.85rem;padding:.7rem .8rem;background:#f8fafc;border:1px solid #eef2f7}
+  .stat b{display:block;font-size:1.35rem;font-weight:800;line-height:1.1}.stat span{font-size:.68rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em}
+  .fade{animation:f .3s ease-out both}@keyframes f{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body class="min-h-screen bg-gradient-to-b from-amber-50 via-white to-slate-50 text-slate-900" x-data="master()" x-init="init()">
+
+<header class="bg-white/90 backdrop-blur border-b sticky top-0 z-30">
+  <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+    <a href="/" class="flex items-center gap-3 min-w-0">
+      <img src="/logo.jpg" class="w-11 h-11 object-contain bg-white border rounded-xl p-0.5" alt="">
+      <div class="min-w-0"><h1 class="font-extrabold leading-tight truncate"><i class="fa-solid fa-crown text-amber-600 mr-1"></i>Master Panel</h1><p class="text-[11px] text-gray-500 truncate">Chirayu Platform · Biomedical + IT</p></div>
+    </a>
+    <div x-show="me" x-cloak class="flex items-center gap-2">
+      <span class="hidden sm:inline text-sm font-semibold" x-text="me?.name"></span>
+      <button class="btn btn-soft btn-sm" @click="load()" title="Refresh"><i class="fa-solid fa-rotate" :class="loading && 'fa-spin'"></i></button>
+      <button class="btn btn-soft btn-sm" @click="logout()"><i class="fa-solid fa-right-from-bracket"></i><span class="hidden sm:inline">Logout</span></button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-4 py-6 sm:py-10">
+  <!-- not configured -->
+  <div x-show="!live" x-cloak class="card p-6 text-center max-w-lg mx-auto">
+    <i class="fa-solid fa-plug-circle-xmark text-3xl text-amber-600"></i>
+    <h2 class="font-extrabold text-lg mt-2">Supabase not connected</h2>
+    <p class="text-sm text-gray-600 mt-1">Fill SUPABASE_URL and SUPABASE_ANON_KEY at the top of master.html.</p>
+  </div>
+
+  <!-- login -->
+  <div x-show="live && !me" x-cloak class="max-w-sm mx-auto card p-6 sm:p-8 fade">
+    <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-amber-600 to-amber-400 text-white flex items-center justify-center text-2xl"><i class="fa-solid fa-crown"></i></div>
+    <h2 class="text-center font-extrabold text-xl mt-3">Master Login</h2>
+    <p class="text-center text-xs text-gray-500 mb-5">Controls every module of the platform</p>
+    <form @submit.prevent="login()" class="space-y-3">
+      <div><label class="lbl">Username</label><input x-model="u" class="inp" autocomplete="username" required></div>
+      <div><label class="lbl">Password / PIN</label><input x-model="p" type="password" class="inp" autocomplete="current-password" required></div>
+      <button class="btn btn-primary w-full py-3" :disabled="busy"><i class="fa-solid" :class="busy ? 'fa-spinner fa-spin' : 'fa-right-to-bracket'"></i>Login</button>
+    </form>
+    <p class="text-[11px] text-gray-400 text-center mt-4"><a href="/" class="hover:text-amber-700"><i class="fa-solid fa-arrow-left mr-1"></i>All modules</a></p>
+  </div>
+
+  <!-- dashboard -->
+  <div x-show="me" x-cloak class="space-y-8 fade">
+    <div x-show="me?.username === 'master' && defaultWarn" class="rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-sm p-4 flex gap-3 items-start">
+      <i class="fa-solid fa-triangle-exclamation mt-0.5"></i>
+      <div class="flex-1">If you are still using the default master password, change it now. <button class="underline font-bold" @click="openPin()">Change password</button></div>
+      <button @click="defaultWarn=false" class="text-amber-700"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <section>
+      <h2 class="font-extrabold text-lg mb-3"><i class="fa-solid fa-layer-group text-amber-600 mr-2"></i>Modules</h2>
+      <div class="grid md:grid-cols-2 gap-5">
+        <template x-for="m in cfg.MODULES" :key="m.key">
+          <div class="card overflow-hidden">
+            <div class="p-5 flex items-center gap-4 text-white" :class="m.color === 'sky' ? 'bg-gradient-to-r from-sky-700 to-sky-500' : 'bg-gradient-to-r from-teal-700 to-teal-500'">
+              <span class="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center text-xl"><i class="fa-solid" :class="m.icon"></i></span>
+              <div class="min-w-0"><div class="font-extrabold text-lg truncate" x-text="m.name"></div><div class="text-xs opacity-90 font-mono" x-text="origin + m.path"></div></div>
+            </div>
+            <div class="p-5 space-y-4">
+              <div class="grid grid-cols-3 gap-2">
+                <div class="stat"><b x-text="ov[m.key]?.equipment ?? '—'"></b><span>Equipment</span></div>
+                <div class="stat"><b class="text-emerald-700" x-text="ov[m.key]?.operational ?? '—'"></b><span>Working</span></div>
+                <div class="stat"><b class="text-amber-700" x-text="ov[m.key]?.down ?? '—'"></b><span>Down</span></div>
+                <div class="stat"><b class="text-sky-700" x-text="ov[m.key]?.open ?? '—'"></b><span>Open complaints</span></div>
+                <div class="stat"><b class="text-red-700" x-text="ov[m.key]?.overdue ?? '—'"></b><span>Overdue</span></div>
+                <div class="stat"><b x-text="ov[m.key]?.today ?? '—'"></b><span>Last 24 h</span></div>
+              </div>
+              <div class="text-xs text-gray-500 flex flex-wrap gap-x-4 gap-y-1">
+                <span><i class="fa-solid fa-user-shield mr-1"></i><b x-text="ov[m.key]?.admins ?? 0"></b> admins</span>
+                <span><i class="fa-solid fa-user-gear mr-1"></i><b x-text="ov[m.key]?.technicians ?? 0"></b> technicians</span>
+                <span><i class="fa-solid fa-circle-check mr-1"></i><b x-text="ov[m.key]?.closed ?? 0"></b> closed</span>
+                <span x-show="ov[m.key]?.last_complaint"><i class="fa-regular fa-clock mr-1"></i>last complaint <b x-text="ago(ov[m.key]?.last_complaint)"></b></span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button class="btn btn-primary" @click="openModule(m)" :disabled="opening === m.key"><i class="fa-solid" :class="opening === m.key ? 'fa-spinner fa-spin' : 'fa-right-to-bracket'"></i>Open as Master</button>
+                <a class="btn btn-soft" :href="m.path" target="_blank" rel="noopener"><i class="fa-solid fa-globe"></i>Public page</a>
+              </div>
+              <p class="text-[11px] text-gray-400">“Open as Master” logs you in as full admin of this module — edit equipment, complaints, users, PINs and settings.</p>
+            </div>
+          </div>
+        </template>
+      </div>
+    </section>
+
+    <section class="grid lg:grid-cols-3 gap-5">
+      <div class="card p-5 lg:col-span-2">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-extrabold"><i class="fa-solid fa-user-shield text-amber-600 mr-2"></i>Master accounts</h2>
+          <button class="btn btn-soft btn-sm" @click="edit({})"><i class="fa-solid fa-plus"></i>Add master</button>
+        </div>
+        <div class="divide-y">
+          <template x-for="x in masters" :key="x.id">
+            <div class="py-3 flex items-center gap-3">
+              <span class="w-9 h-9 rounded-full bg-amber-100 text-amber-800 font-bold flex items-center justify-center text-sm" x-text="(x.name || '?').slice(0, 1).toUpperCase()"></span>
+              <div class="min-w-0 flex-1"><div class="font-semibold text-sm truncate"><span x-text="x.name"></span> <span x-show="x.id === me?.id" class="pill bg-amber-100 text-amber-800">You</span> <span x-show="!x.active" class="pill bg-gray-100 text-gray-600">Disabled</span></div><div class="text-xs text-gray-500 font-mono" x-text="x.username"></div></div>
+              <button class="btn btn-soft btn-sm" @click="edit(x)"><i class="fa-solid fa-pen"></i></button>
+              <button class="btn btn-danger btn-sm" x-show="x.id !== me?.id" @click="del(x)"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+          </template>
+        </div>
+      </div>
+      <div class="card p-5 space-y-3">
+        <h2 class="font-extrabold"><i class="fa-solid fa-database text-amber-600 mr-2"></i>Database &amp; account</h2>
+        <button class="btn btn-soft w-full justify-start" @click="openPin()"><i class="fa-solid fa-key"></i>Change my password</button>
+        <a class="btn btn-soft w-full justify-start" :href="dbUrl" target="_blank" rel="noopener"><i class="fa-solid fa-table"></i>Open Supabase table editor</a>
+        <p class="text-[11px] text-gray-500">Raw tables: <code>meq_*</code> = Biomedical, <code>mit_*</code> = IT, <code>app_*</code> = Master. Prefer editing inside the modules — every change there is written to the audit log.</p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- master add / edit -->
+<template x-if="form">
+<div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" @keydown.escape.window="form=null">
+  <form @submit.prevent="save()" class="card w-full max-w-md p-6 space-y-3 fade" @click.outside="form=null">
+    <h3 class="font-extrabold text-lg" x-text="form?.id ? 'Edit master' : 'Add master'"></h3>
+    <div><label class="lbl">Name *</label><input x-model="form.name" class="inp" required></div>
+    <div><label class="lbl">Username *</label><input x-model="form.username" class="inp font-mono" required autocomplete="off"></div>
+    <div><label class="lbl"><span x-text="form?.id ? 'New password (leave blank to keep)' : 'Password *'"></span></label><input x-model="form.pin" type="password" class="inp" minlength="6" :required="!form?.id" autocomplete="new-password"></div>
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="form.active"> Active</label>
+    <div class="flex justify-end gap-2 pt-2"><button type="button" class="btn btn-soft" @click="form=null">Cancel</button><button class="btn btn-primary" :disabled="busy"><i class="fa-solid fa-floppy-disk"></i>Save</button></div>
+  </form>
+</div>
+</template>
+
+<!-- change password -->
+<template x-if="pin">
+<div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" @keydown.escape.window="pin=null">
+  <form @submit.prevent="changePin()" class="card w-full max-w-sm p-6 space-y-3 fade" @click.outside="pin=null">
+    <h3 class="font-extrabold text-lg">Change my password</h3>
+    <div><label class="lbl">Current password</label><input x-model="pin.old" type="password" class="inp" required autocomplete="current-password"></div>
+    <div><label class="lbl">New password (min 6)</label><input x-model="pin.n1" type="password" class="inp" minlength="6" required autocomplete="new-password"></div>
+    <div><label class="lbl">Repeat new password</label><input x-model="pin.n2" type="password" class="inp" minlength="6" required autocomplete="new-password"></div>
+    <div class="flex justify-end gap-2 pt-2"><button type="button" class="btn btn-soft" @click="pin=null">Cancel</button><button class="btn btn-primary" :disabled="busy"><i class="fa-solid fa-key"></i>Update</button></div>
+  </form>
+</div>
+</template>
+
+<!-- toasts -->
+<div class="fixed bottom-4 right-4 left-4 sm:left-auto z-[60] space-y-2">
+  <template x-for="t in toasts" :key="t.id">
+    <div class="card px-4 py-3 text-sm font-semibold shadow-lg fade" :class="t.type === 'error' ? 'border-red-300 text-red-700' : 'border-emerald-300 text-emerald-700'" x-text="t.msg"></div>
+  </template>
+</div>
+
+<script>
+const ERR = {
+  INVALID_LOGIN: 'Wrong username or password.', LOCKED: 'Too many wrong attempts — locked for 15 minutes.',
+  SESSION_EXPIRED: 'Session expired — please log in again.', WRONG_OLD_PIN: 'Current password is wrong.',
+  PIN_TOO_SHORT: 'Password must be at least 6 characters.', USERNAME_TAKEN: 'This username is already used.',
+  CANNOT_DELETE_SELF: 'You cannot delete your own account.', CANNOT_DISABLE_SELF: 'You cannot disable your own account.',
+  MASTER_USER_MISSING: 'Run supabase/PLATFORM_SETUP.sql again — master user is missing in this module.',
+  'Could not find the function': 'Database not set up — run supabase/PLATFORM_SETUP.sql in Supabase SQL Editor.',
+  'Failed to fetch': 'Network error — check your internet connection.'
+};
+const nice = e => { const m = (e && e.message) || String(e); for (const k in ERR) if (m.includes(k)) return ERR[k]; return m; };
+
+function master() {
+  const C = window.MASTER_CONFIG;
+  const live = !!(C.SUPABASE_URL && C.SUPABASE_ANON_KEY && window.supabase);
+  const sb = live ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, { auth: { persistSession: false } }) : null;
+  const KEY = 'app_master_token';
+  return {
+    cfg: C, live, me: null, token: null, u: '', p: '', busy: false, loading: false, opening: '', ov: {}, masters: [], form: null, pin: null, toasts: [], defaultWarn: true,
+    origin: location.origin,
+    get dbUrl() { const ref = (C.SUPABASE_URL.match(/https:\/\/([a-z0-9]+)\.supabase\.co/) || [])[1]; return ref ? 'https://supabase.com/dashboard/project/' + ref + '/editor' : 'https://supabase.com/dashboard'; },
+    async rpc(fn, args) { const { data, error } = await sb.rpc(fn, args); if (error) throw new Error(error.message); return data; },
+    toast(msg, type = 'ok') { const id = Date.now() + Math.random(); this.toasts.push({ id, msg, type }); setTimeout(() => this.toasts = this.toasts.filter(t => t.id !== id), 3500); },
+    async init() {
+      if (!live) return;
+      try { this.token = localStorage.getItem(KEY); } catch (e) {}
+      if (this.token) { try { this.me = await this.rpc('app_master_me', { p_token: this.token }); } catch (e) {} if (this.me) this.load(); else this.token = null; }
+    },
+    async login() {
+      this.busy = true;
+      try {
+        const r = await this.rpc('app_master_login', { p_username: this.u.trim(), p_pin: this.p });
+        if (!r || r.error) return this.toast(ERR[r && r.error] || ERR.INVALID_LOGIN, 'error');
+        this.token = r.token; this.me = r.master; this.p = ''; try { localStorage.setItem(KEY, r.token); } catch (e) {}
+        this.toast('Welcome, ' + r.master.name); this.load();
+      } catch (e) { this.toast(nice(e), 'error'); } finally { this.busy = false; }
+    },
+    async logout() { try { await this.rpc('app_master_logout', { p_token: this.token }); } catch (e) {} try { localStorage.removeItem(KEY); } catch (e) {} this.me = null; this.token = null; },
+    async guard(fn) { try { return await fn(); } catch (e) { const m = nice(e); this.toast(m, 'error'); if (m === ERR.SESSION_EXPIRED) { this.me = null; try { localStorage.removeItem(KEY); } catch (x) {} } } },
+    async load() {
+      this.loading = true;
+      await this.guard(async () => { const [ov, ms] = await Promise.all([this.rpc('app_master_overview', { p_token: this.token }), this.rpc('app_master_list', { p_token: this.token })]); this.ov = ov || {}; this.masters = ms || []; });
+      this.loading = false;
+    },
+    async openModule(m) {
+      this.opening = m.key;
+      await this.guard(async () => { const r = await this.rpc('app_master_open', { p_token: this.token, p_module: m.key }); location.href = m.path + '#mt=' + r.token; });
+      this.opening = '';
+    },
+    edit(x) { this.form = { id: x.id || '', name: x.name || '', username: x.username || '', pin: '', active: x.id ? !!x.active : true }; },
+    async save() {
+      this.busy = true;
+      await this.guard(async () => { await this.rpc('app_master_save', { p_token: this.token, p_data: this.form }); this.form = null; this.toast('Saved'); await this.load(); });
+      this.busy = false;
+    },
+    async del(x) { if (!confirm('Delete master "' + x.name + '"?')) return; await this.guard(async () => { await this.rpc('app_master_delete', { p_token: this.token, p_id: x.id }); this.toast('Deleted'); await this.load(); }); },
+    openPin() { this.pin = { old: '', n1: '', n2: '' }; },
+    async changePin() {
+      if (this.pin.n1 !== this.pin.n2) return this.toast('New passwords do not match.', 'error');
+      this.busy = true;
+      await this.guard(async () => { await this.rpc('app_master_change_pin', { p_token: this.token, p_old: this.pin.old, p_new: this.pin.n1 }); this.pin = null; this.defaultWarn = false; this.toast('Password updated'); });
+      this.busy = false;
+    },
+    ago(t) { if (!t) return ''; const s = (Date.now() - new Date(t).getTime()) / 1000; if (s < 3600) return Math.max(1, Math.round(s / 60)) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' d ago'; }
+  };
+}
+</script>
+</body>
+</html>
