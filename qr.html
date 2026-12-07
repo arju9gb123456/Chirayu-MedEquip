@@ -768,6 +768,7 @@ function parseSheet(ws, sheetName){
 function vImport(){
   const d = S.importData;
   $('#view').innerHTML = `<div class="card"><div class="card-h"><h3>Import from Excel</h3><div class="sp"><span style="font-size:12.5px;color:var(--muted)">.xlsx / .xls / .csv · har sheet = ek category</span></div></div><div class="card-b">
+    ${!d && S.assets.length ? `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;border:1px solid #F5C2C2;background:var(--red-soft);border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:13px"><span style="flex:1;min-width:220px">Galat data import ho gaya? Pehle saare <b>${S.assets.length}</b> assets delete karo, phir fresh file daalo. (Ya file chunne ke baad <b>"Purana sab delete karke fresh import"</b> mode chuno.)</span><button class="btn btn-sm btn-danger" data-act="wipeAll">${ic('trash')} Delete ALL assets</button></div>` : ''}
     ${!d ? `<label class="drop" id="drop">${ic('up')}<h3>Excel file yaha drop karo ya click karke choose karo</h3><p>Asset ID, System Name, Location, Department, User Name, Status — baaki saare columns bhi save honge</p><input type="file" id="xf" accept=".xlsx,.xls,.csv" hidden></label>` : `
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div class="ic ic-teal" style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center">${ic('file','width="22" height="22"')}</div>
       <div><b>${esc(d.file)}</b><div style="color:var(--muted);font-size:12.5px">${d.sheets.filter(s=>s.on).reduce((n,s)=>n+s.recs.length,0)} assets ready from ${d.sheets.filter(s=>s.on).length} sheet(s)</div></div>
@@ -783,6 +784,7 @@ function vImport(){
     <div class="sec-t">Import mode</div>
     <label class="radio-card"><input type="radio" name="impMode" value="update" ${d.mode==='update'?'checked':''}><div><b>Update existing + add new</b> (recommended)<small>Same Category + Asset ID wala asset already hai to uska data update hoga — QR same rahega. Naye rows ka naya QR banega.</small></div></label>
     <label class="radio-card"><input type="radio" name="impMode" value="new" ${d.mode==='new'?'checked':''}><div><b>Sab naya add karo</b><small>Har row ek naya asset + naya QR (duplicate ho sakte hain)</small></div></label>
+    <label class="radio-card" style="border-color:#F5C2C2"><input type="radio" name="impMode" value="replace" ${d.mode==='replace'?'checked':''}><div><b style="color:var(--red)">Purana sab delete karke fresh import</b><small>Abhi ke saare ${S.assets.length} assets delete honge, phir is file se sab naya banega. ⚠️ Sabke QR naye banenge — pehle print kiye labels kaam nahi karenge.</small></div></label>
     <div id="impProg"></div>
     <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:10px"><button class="btn btn-teal" data-act="impRun">${ic('qr')} Import & Generate QR</button></div>`}
   </div></div>`;
@@ -800,10 +802,24 @@ async function readExcel(file){
     S.importData = { file:file.name, sheets, mode:'update' }; vImport();
   } catch(e){ console.error(e); toast('Excel read nahi hui: ' + e.message, 'err'); }
 }
+async function deleteAllAssets(onP){
+  const ids = S.assets.map(a => a.id), N = 500;
+  for (let i = 0; i < ids.length; i += N){ await DB.remove(ids.slice(i, i+N)); onP && onP(Math.min(1, (i+N)/ids.length)); }
+  S.assets = []; S.sel.clear();
+}
 async function runImport(){
   const d = S.importData, btn = $('[data-act=impRun]'); btn.disabled = true;
   const prog = $('#impProg'); prog.innerHTML = '<div class="progress"><i id="pBar"></i></div><div id="pTxt" style="font-size:12.5px;color:var(--muted)">Preparing…</div>';
   try {
+    if (d.mode === 'replace'){
+      const total = S.assets.length;
+      if (total){
+        const ans = prompt(`${total} purane assets PERMANENTLY delete honge aur sabke QR naye banenge.\nPakka karne ke liye DELETE likho:`);
+        if ((ans || '').trim().toUpperCase() !== 'DELETE'){ prog.innerHTML = ''; btn.disabled = false; return toast('Cancel kiya — kuch delete nahi hua', 'err'); }
+        $('#pTxt').textContent = `Purane ${total} assets delete ho rahe hain…`;
+        await deleteAllAssets(p => { $('#pBar').style.width = (p*50) + '%'; });
+      }
+    }
     const taken = new Set(S.assets.map(a => a.uid)), pool = new Map();
     if (d.mode === 'update') S.assets.forEach(a => { const k = (a.category + '|' + a.asset_code).toLowerCase(); if (!a.asset_code) return; (pool.get(k) || pool.set(k, []).get(k)).push(a); });
     let nNew = 0, nUpd = 0; const rows = [];
@@ -920,6 +936,9 @@ function vSettings(){
       <p style="font-size:12px;color:var(--muted);margin-top:6px">Ye fields QR scan karne wale public ko nahi dikhenge (e.g. Windows Key, Purchase Amount). Staff login me bhi sirf admin ko dikhte hain.</p></div>
     <div class="field"><label class="label">Connection</label><div class="qr-hero" style="margin:0;padding:14px">${LIVE ? `<span class="badge b-green">Live</span> Supabase connected: <span class="mono">${esc(CONFIG.SUPABASE_URL)}</span>` : `<span class="badge b-amber">Demo</span> Data sirf is browser me save ho raha hai. Live ke liye qr.html me CONFIG.SUPABASE_URL + ANON_KEY daalo.`}</div></div>
     ${!LIVE ? `<div class="field"><button class="btn btn-danger" data-act="demoWipe">${ic('trash')} Demo data clear karo</button></div>` : ''}
+    <div class="field" style="border:1px solid #F5C2C2;background:var(--red-soft);border-radius:12px;padding:14px"><label class="label" style="color:var(--red)">Danger zone</label>
+      <p style="font-size:12.5px;margin-bottom:10px">Saare ${S.assets.length} assets delete karke fresh Excel import karna ho to. ⚠️ Naye import me sabke QR naye banenge.</p>
+      <button class="btn btn-danger" data-act="wipeAll">${ic('trash')} Delete ALL assets</button></div>
   </div><div class="d-foot" style="border-radius:0 0 14px 14px"><button class="btn btn-teal" data-act="saveSettings">${ic('check')} Save settings</button></div></div>`;
 }
 
@@ -987,6 +1006,14 @@ const ACT = {
   toggleUser: async t => { try { await DB.updateUser(t.dataset.id, { active: t.dataset.on !== '1' }); toast('User updated'); vUsers(); } catch(e){ toast(e.message, 'err'); } },
   saveSettings: async t => { const s = { org_name:$('#sOrg').value.trim() || 'Chirayu University', base_url:$('#sBase').value.trim(), hidden_fields:$('#sHide').value.split(',').map(x => x.trim()).filter(Boolean) };
     t.disabled = true; try { await DB.saveSettings(s); S.settings = { ...S.settings, ...s }; toast('Settings saved'); } catch(e){ toast(e.message, 'err'); } t.disabled = false; },
+  wipeAll: async t => {
+    const total = S.assets.length; if (!total) return toast('Koi asset nahi hai', 'err');
+    const ans = prompt(`${total} assets PERMANENTLY delete honge. Unke QR labels kaam karna band kar denge.\nPakka karne ke liye DELETE likho:`);
+    if ((ans || '').trim().toUpperCase() !== 'DELETE') return toast('Cancel kiya — kuch delete nahi hua', 'err');
+    t.disabled = true; t.innerHTML = '<span class="spin"></span> Deleting…';
+    try { await deleteAllAssets(); toast(`${total} assets delete ho gaye — ab fresh Excel import karo`); go('import'); }
+    catch(e){ toast(e.message, 'err'); t.disabled = false; }
+  },
   demoWipe: () => { if (!confirm('Demo ke saare assets + logs delete ho jayenge. Continue?')) return; ['assets','logs'].forEach(k => localStorage.removeItem('caqr_'+k)); S.assets = []; toast('Demo data cleared'); go('dashboard'); }
 };
 document.addEventListener('click', e => { const t = e.target.closest('[data-act]'); if (!t || t.tagName === 'INPUT' && t.type === 'checkbox' && t.dataset.act !== 'impToggle') return;
