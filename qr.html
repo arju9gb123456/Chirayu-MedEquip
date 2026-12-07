@@ -209,10 +209,15 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 .sheets-wrap{background:#E4E9F0;border-radius:14px;padding:24px;overflow:auto;margin-top:18px;max-height:75vh}
 .sheet{width:210mm;height:297mm;background:#fff;margin:0 auto 18px;position:relative;box-shadow:0 4px 20px rgba(0,0,0,.12);overflow:hidden}
 .sheets-wrap .sheet{zoom:.62}
+.sheets-wrap .sheet.a3{zoom:.46}
+.print-ctrl2{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-top:4px}
+.print-ctrl2 .field{margin-bottom:10px}
+.pnote{font-size:12px;color:var(--muted);margin:2px 0 12px}
 .lbl{position:absolute;width:63.5mm;height:46.6mm;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2mm 3mm;text-align:center;overflow:hidden}
 .lbl.guide{outline:1px dashed #CBD5E1;outline-offset:-1px}
 .lbl .org{font-size:8.5pt;font-weight:800;color:#0B2E59;letter-spacing:.2px;line-height:1.1}
-.lbl .q{width:28mm;height:28mm;margin:1.2mm 0}
+.lbl .q{width:28mm;height:28mm;margin:1mm 0;box-sizing:content-box}
+.lbl .q.box{background:#fff;padding:1.6mm;border-radius:1.8mm;border:.25mm solid #d6dde6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .lbl .q svg{width:100%;height:100%;display:block}
 .lbl .ac{font-family:'JetBrains Mono',monospace;font-size:7.5pt;font-weight:600;line-height:1.15;word-break:break-all;color:#000}
 .lbl .nm{font-size:6.5pt;color:#333;line-height:1.15;margin-top:.6mm;max-height:2.4em;overflow:hidden}
@@ -239,7 +244,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 @keyframes sp{to{transform:rotate(360deg)}}
 .loading{display:grid;place-items:center;min-height:100vh;gap:12px;color:var(--muted)}
 
-@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.dash-grid{grid-template-columns:1fr}.print-ctrl{grid-template-columns:1fr 1fr}}
+@media (max-width:1100px){.print-ctrl2{grid-template-columns:repeat(3,1fr)}.kpis{grid-template-columns:repeat(2,1fr)}.dash-grid{grid-template-columns:1fr}.print-ctrl{grid-template-columns:1fr 1fr}}
 @media (max-width:860px){
   #login{grid-template-columns:1fr}.login-brand{padding:32px 24px}.login-brand h1{font-size:28px}.feat{display:none}
   #app{grid-template-columns:1fr}.side{position:fixed;left:0;top:0;width:260px;z-index:90;transform:translateX(-100%);transition:.2s}
@@ -248,7 +253,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
   .qr-hero{flex-direction:column;text-align:center}.fields-edit .frow{grid-template-columns:1fr 1fr 34px}
   .mode-pill{display:none}
 }
-@page{size:A4;margin:0}
+@page{size:A4;margin:0} /* overridden by #pageSize when printing A3 */
 @media print{
   body{background:#fff}
   body *{visibility:hidden}
@@ -837,41 +842,82 @@ async function runImport(){
 }
 
 /* ---------------- PRINT LABELS ---------------- */
+const PAGES = {
+  A3: { w:297, h:420, cols:4, rows:8, lw:63.5, lh:46.6, gap:4, rgap:2 },
+  A4: { w:210, h:297, cols:3, rows:6, lw:63.5, lh:46.6, gap:2.5, rgap:0 }
+};
+function centerMargins(P){ const pg = PAGES[P.page];
+  P.left = +((pg.w - (P.cols*P.lw + (P.cols-1)*P.gap)) / 2).toFixed(2); P.top = +((pg.h - (P.rows*P.lh + (P.rows-1)*P.rgap)) / 2).toFixed(2); return P; }
+function pagePreset(page){ const pg = PAGES[page]; return centerMargins({ page, cols:pg.cols, rows:pg.rows, lw:pg.lw, lh:pg.lh, gap:pg.gap, rgap:pg.rgap, top:0, left:0 }); }
+function printOpts(){
+  const d = { cat:'', showName:true, showLoc:false, skip:0, guide:true, qrBox:true, ...pagePreset('A3') };
+  const P = { ...d, ...LS.get('printOpts2', {}) };
+  if (!PAGES[P.page]) Object.assign(P, pagePreset('A3'));
+  return P;
+}
 function vPrint(preset){
-  const P = LS.get('printOpts', { cat:'', showName:true, showLoc:false, skip:0, top:8.7, left:7.25, gap:2.5, guide:true });
+  const P = printOpts();
   if (preset) P.preset = preset;
-  $('#view').innerHTML = `<div class="card"><div class="card-h"><h3>Print QR Labels</h3><div class="sp"><span style="font-size:12.5px;color:var(--muted)">ST-18 sheet · 63.5 × 46.6 mm · 18 labels / A4</span></div></div><div class="card-b">
+  const num = (id, v, label, step = 0.1, min = 0, max = 400) => `<div class="field"><label class="label">${label}</label><input class="input" type="number" step="${step}" min="${min}" max="${max}" id="${id}" value="${v}"></div>`;
+  $('#view').innerHTML = `<div class="card"><div class="card-h"><h3>Print QR Labels</h3><div class="sp"><span style="font-size:12.5px;color:var(--muted)" id="pHead"></span></div></div><div class="card-b">
     <div class="print-ctrl">
       <div class="field"><label class="label">Kaunse assets</label><select class="select" id="pSrc">
         ${S.sel.size ? `<option value="sel">Selected (${S.sel.size})</option>` : ''}<option value="filter">Current filter on Assets page (${filtered().length})</option><option value="all">All assets (${S.assets.length})</option>
         ${uniq('category').map(c => `<option value="cat:${esc(c)}">Category: ${esc(c)} (${S.assets.filter(a=>a.category===c).length})</option>`).join('')}</select></div>
-      <div class="field"><label class="label">Skip labels (half-used sheet)</label><input class="input" type="number" min="0" max="17" id="pSkip" value="${P.skip}"></div>
-      <div class="field"><label class="label">Top / Left margin (mm)</label><div style="display:flex;gap:8px"><input class="input" type="number" step="0.1" id="pTop" value="${P.top}"><input class="input" type="number" step="0.1" id="pLeft" value="${P.left}"></div></div>
-      <div class="field"><label class="label">Column gap (mm)</label><input class="input" type="number" step="0.1" id="pGap" value="${P.gap}"></div>
+      <div class="field"><label class="label">Page size</label><select class="select" id="pPage"><option value="A3" ${P.page==='A3'?'selected':''}>A3 (297 × 420 mm)</option><option value="A4" ${P.page==='A4'?'selected':''}>A4 (210 × 297 mm)</option></select></div>
+      <div class="field"><label class="label">Skip labels (half-used sheet)</label><input class="input" type="number" min="0" id="pSkip" value="${P.skip}"></div>
+      <div class="field"><label class="label">&nbsp;</label><button class="btn" data-act="pCenter" style="width:100%;justify-content:center">⤢ Page ke center me set karo</button></div>
     </div>
+    <div class="print-ctrl2">
+      ${num('pCols', P.cols, 'Columns', 1, 1, 10)}${num('pRows', P.rows, 'Rows', 1, 1, 20)}
+      ${num('pLw', P.lw, 'Label width (mm)')}${num('pLh', P.lh, 'Label height (mm)')}
+      ${num('pGap', P.gap, 'Column gap (mm)')}${num('pRgap', P.rgap, 'Row gap (mm)')}
+      ${num('pTop', P.top, 'Top margin (mm)', 0.1, -50)}${num('pLeft', P.left, 'Left margin (mm)', 0.1, -50)}
+    </div>
+    <p class="pnote" id="pFit"></p>
     <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" class="cb" id="pBox" ${P.qrBox?'checked':''}> QR ke peeche white box</label>
       <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" class="cb" id="pName" ${P.showName?'checked':''}> Name dikhao</label>
       <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" class="cb" id="pLoc" ${P.showLoc?'checked':''}> Location / Dept dikhao</label>
       <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" class="cb" id="pGuide" ${P.guide?'checked':''}> Preview me guide lines</label>
       <span id="pInfo" style="color:var(--muted);margin-left:auto"></span>
       <button class="btn btn-primary" data-act="doPrint">${ic('print')} Print</button>
     </div>
+    <p class="pnote" style="margin-top:10px">🖨️ Print dialog me: <b>Paper size = <span id="pPaper">${P.page}</span></b> · <b>Margins = None</b> · <b>Scale = 100% / Actual size</b> (Fit to page OFF). Pehle ek plain page pe test print karke sticker sheet pe rakh ke check karo.</p>
     ${baseUrl().startsWith('http') ? '' : `<div class="err" style="margin-top:14px">QR link "${esc(baseUrl())}" galat lag raha hai — Settings me apni live site ka URL daalo phir print karo.</div>`}
     <div class="sheets-wrap" id="sheets"></div></div></div>`;
   if (P.preset){ const o = [...$('#pSrc').options].find(o => o.value === P.preset); if (o) $('#pSrc').value = P.preset; }
-  const redraw = () => drawSheets(); $$('#pSrc,#pSkip,#pTop,#pLeft,#pGap,#pName,#pLoc,#pGuide').forEach(el => el.onchange = redraw); redraw();
+  $('#pPage').onchange = () => { const pr = pagePreset($('#pPage').value); [['pCols','cols'],['pRows','rows'],['pLw','lw'],['pLh','lh'],['pGap','gap'],['pRgap','rgap'],['pTop','top'],['pLeft','left']].forEach(([id,k]) => $('#'+id).value = pr[k]); drawSheets(); };
+  const redraw = () => drawSheets(); $$('#pSrc,#pSkip,#pCols,#pRows,#pLw,#pLh,#pGap,#pRgap,#pTop,#pLeft,#pBox,#pName,#pLoc,#pGuide').forEach(el => el.onchange = redraw); redraw();
 }
+function readPrintOpts(){
+  const n = (id, d) => { const v = parseFloat($('#'+id).value); return isFinite(v) ? v : d; };
+  const P = { page:$('#pPage').value, cols:Math.max(1, Math.round(n('pCols',4))), rows:Math.max(1, Math.round(n('pRows',8))), lw:Math.max(10, n('pLw',63.5)), lh:Math.max(10, n('pLh',46.6)),
+    gap:Math.max(0, n('pGap',0)), rgap:Math.max(0, n('pRgap',0)), top:n('pTop',0), left:n('pLeft',0), skip:Math.max(0, Math.round(n('pSkip',0))),
+    qrBox:$('#pBox').checked, showName:$('#pName').checked, showLoc:$('#pLoc').checked, guide:$('#pGuide').checked };
+  P.skip = Math.min(P.skip, P.cols*P.rows - 1); return P;
+}
+function setPageCss(page){ let st = $('#pageSize'); if (!st){ st = document.createElement('style'); st.id = 'pageSize'; document.head.appendChild(st); }
+  st.textContent = `@page{size:${page} portrait;margin:0} @media print{#sheets .sheet{width:${PAGES[page].w}mm;height:${PAGES[page].h}mm}}`; }
 function drawSheets(){
-  const src = $('#pSrc').value, P = { skip:Math.max(0, Math.min(17, +$('#pSkip').value||0)), top:+$('#pTop').value||0, left:+$('#pLeft').value||0, gap:+$('#pGap').value||0, showName:$('#pName').checked, showLoc:$('#pLoc').checked, guide:$('#pGuide').checked };
-  LS.set('printOpts', P);
+  const src = $('#pSrc').value, P = readPrintOpts(), pg = PAGES[P.page], per = P.cols * P.rows;
+  LS.set('printOpts2', P); setPageCss(P.page);
+  $('#pHead').textContent = `${P.page} · ${P.cols} × ${P.rows} = ${per} labels / sheet · label ${P.lw} × ${P.lh} mm`; $('#pPaper').textContent = P.page;
+  const usedW = P.left + P.cols*P.lw + (P.cols-1)*P.gap, usedH = P.top + P.rows*P.lh + (P.rows-1)*P.rgap;
+  const over = usedW > pg.w + 0.01 || usedH > pg.h + 0.01 || P.left < 0 || P.top < 0;
+  $('#pFit').innerHTML = over ? `<span style="color:var(--red);font-weight:700">⚠️ Labels page se bahar ja rahe hain (chahiye ${usedW.toFixed(1)} × ${usedH.toFixed(1)} mm, page ${pg.w} × ${pg.h} mm) — columns/rows, gap ya margin kam karo.</span>`
+    : `Right me ${(pg.w - usedW).toFixed(1)} mm aur neeche ${(pg.h - usedH).toFixed(1)} mm bachega. Sheet ke hisaab se gap / margin badal sakte ho.`;
   let list = src === 'sel' ? S.assets.filter(a => S.sel.has(a.id)) : src === 'all' ? S.assets : src === 'filter' ? filtered() : src.startsWith('one:') ? S.assets.filter(a => a.id === src.slice(4)) : S.assets.filter(a => a.category === src.slice(4));
-  const items = [...Array(P.skip).fill(null), ...list], pages = Math.ceil(items.length / 18) || 0, org = esc(S.settings.org_name || 'Chirayu University');
+  const items = [...Array(P.skip).fill(null), ...list], pages = Math.ceil(items.length / per) || 0, org = esc(S.settings.org_name || 'Chirayu University');
   $('#pInfo').textContent = `${list.length} labels · ${pages} sheet(s)`;
+  // QR size follows the label: leaves room for header + Asset ID (+ name)
+  const textH = 9 + (P.showName ? 3.4 : 0) + (P.showLoc ? 3.4 : 0), boxPad = P.qrBox ? 3.8 : 0;
+  const q = Math.max(12, Math.min(P.lh - 4 - textH - boxPad, P.lw - 8 - boxPad, 34)).toFixed(2);
   let html = '';
   for (let p = 0; p < pages; p++){
-    html += '<div class="sheet">';
-    items.slice(p*18, p*18+18).forEach((a, i) => { const c = i % 3, r = Math.floor(i / 3), x = P.left + c*(63.5 + P.gap), y = P.top + r*46.6;
-      html += `<div class="lbl ${P.guide?'guide':''}" style="left:${x}mm;top:${y}mm">${a ? `<div class="org">${org}</div><div class="q">${qrSvg(assetUrl(a), 1)}</div><div class="ac">${esc(a.asset_code || a.uid)}</div>${P.showName && a.name ? `<div class="nm">${esc(a.name)}</div>` : ''}${P.showLoc ? `<div class="nm">${esc([a.location,a.department].filter(Boolean).join(' · '))}</div>` : ''}` : ''}</div>`; });
+    html += `<div class="sheet ${P.page === 'A3' ? 'a3' : ''}" style="width:${pg.w}mm;height:${pg.h}mm">`;
+    items.slice(p*per, p*per+per).forEach((a, i) => { const c = i % P.cols, r = Math.floor(i / P.cols), x = P.left + c*(P.lw + P.gap), y = P.top + r*(P.lh + P.rgap);
+      html += `<div class="lbl ${P.guide?'guide':''}" style="left:${x.toFixed(2)}mm;top:${y.toFixed(2)}mm;width:${P.lw}mm;height:${P.lh}mm">${a ? `<div class="org">${org}</div><div class="q ${P.qrBox?'box':''}" style="width:${q}mm;height:${q}mm">${qrSvg(assetUrl(a), 1)}</div><div class="ac">${esc(a.asset_code || a.uid)}</div>${P.showName && a.name ? `<div class="nm">${esc(a.name)}</div>` : ''}${P.showLoc ? `<div class="nm">${esc([a.location,a.department].filter(Boolean).join(' · '))}</div>` : ''}` : ''}</div>`; });
     html += '</div>';
   }
   $('#sheets').innerHTML = html || `<div class="empty">${ic('print')}<h4>Koi label nahi</h4></div>`;
@@ -977,6 +1023,7 @@ const ACT = {
   selClear: () => { S.sel.clear(); drawTable(); },
   printSel: () => { location.hash = '#/print'; },
   printOne: t => { closeOv(); location.hash = '#/print'; setTimeout(() => { const o = document.createElement('option'); o.value = 'one:' + t.dataset.id; o.textContent = 'This asset only'; $('#pSrc').prepend(o); $('#pSrc').value = o.value; drawSheets(); }, 60); },
+  pCenter: () => { const P = centerMargins(readPrintOpts()); $('#pTop').value = P.top; $('#pLeft').value = P.left; drawSheets(); toast('Labels page ke center me set ho gaye'); },
   doPrint: () => { if (!$('#sheets .sheet')) return toast('Print ke liye koi label nahi', 'err'); window.print(); },
   export: () => exportXlsx(filtered(), 'filtered'),
   exportSel: () => exportXlsx(S.assets.filter(a => S.sel.has(a.id)), 'selected'),
