@@ -10,6 +10,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <style>
 :root{
   --navy:#0B2E59; --navy-2:#123F78; --teal:#0EA5A4; --teal-2:#0B8584; --teal-soft:#E6F7F6;
@@ -336,15 +337,19 @@ function qrSvg(text, margin = 2){
   for (let r = 0; r < m.n; r++) for (let c = 0; c < m.n; c++) if (m.dark(r,c)) d += `M${c+margin} ${r+margin}h1v1h-1z`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s}" shape-rendering="crispEdges"><rect width="${s}" height="${s}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
 }
+/* Single-asset PNG: transparent background, sirf QR ke peeche white box */
 function qrPng(text, label, sub){
   const m = qrMatrix(text), margin = 4, cell = Math.max(8, Math.floor(720 / (m.n + margin*2)));
   const qs = (m.n + margin*2) * cell, extra = label ? 120 : 0;
   const cv = document.createElement('canvas'); cv.width = qs; cv.height = qs + extra;
-  const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0,0,cv.width,cv.height); x.fillStyle = '#000';
+  const x = cv.getContext('2d'); // canvas default = transparent
+  x.fillStyle = '#fff'; roundRect(x, 0, 0, qs, qs, cell * 1.5); x.fill();
+  x.fillStyle = '#000';
   for (let r = 0; r < m.n; r++) for (let c = 0; c < m.n; c++) if (m.dark(r,c)) x.fillRect((c+margin)*cell, (r+margin)*cell, cell, cell);
   if (label){ x.textAlign = 'center'; x.font = 'bold 34px "JetBrains Mono", monospace'; x.fillText(label, qs/2, qs + 40); if (sub){ x.font = '600 26px "Plus Jakarta Sans", sans-serif'; x.fillStyle = '#334'; x.fillText(sub.slice(0,48), qs/2, qs + 84); } }
   return cv.toDataURL('image/png');
 }
+function roundRect(x, l, t, w, h, r){ r = Math.min(r, w/2, h/2); x.beginPath(); x.moveTo(l+r, t); x.arcTo(l+w, t, l+w, t+h, r); x.arcTo(l+w, t+h, l, t+h, r); x.arcTo(l, t+h, l, t, r); x.arcTo(l, t, l+w, t, r); x.closePath(); }
 function download(url, name){ const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
 
 /* ---------------- state ---------------- */
@@ -842,17 +847,26 @@ async function runImport(){
 }
 
 /* ---------------- PRINT LABELS ---------------- */
+// R1116 = 11:16 ratio page (width aap set karo, height = width × 16 / 11 automatic)
 const PAGES = {
+  R1116: { w:220, h:320, cols:3, rows:6, lw:63.5, lh:46.6, gap:3, rgap:2, ratio:true },
   A3: { w:297, h:420, cols:4, rows:8, lw:63.5, lh:46.6, gap:4, rgap:2 },
   A4: { w:210, h:297, cols:3, rows:6, lw:63.5, lh:46.6, gap:2.5, rgap:0 }
 };
+const PAGE_NAME = { R1116:'11:16', A3:'A3', A4:'A4' };
+function setRatioWidth(w){ w = Math.min(600, Math.max(50, +w || 220)); PAGES.R1116.w = w; PAGES.R1116.h = +(w * 16 / 11).toFixed(2); return PAGES.R1116; }
 function centerMargins(P){ const pg = PAGES[P.page];
   P.left = +((pg.w - (P.cols*P.lw + (P.cols-1)*P.gap)) / 2).toFixed(2); P.top = +((pg.h - (P.rows*P.lh + (P.rows-1)*P.rgap)) / 2).toFixed(2); return P; }
-function pagePreset(page){ const pg = PAGES[page]; return centerMargins({ page, cols:pg.cols, rows:pg.rows, lw:pg.lw, lh:pg.lh, gap:pg.gap, rgap:pg.rgap, top:0, left:0 }); }
+function fitGrid(page){ // 11:16 page pe kitne labels aayenge — page size ke hisaab se auto
+  const pg = PAGES[page]; if (!pg.ratio) return { cols:pg.cols, rows:pg.rows };
+  return { cols:Math.max(1, Math.floor((pg.w - 4 + pg.gap) / (pg.lw + pg.gap))), rows:Math.max(1, Math.floor((pg.h - 4 + pg.rgap) / (pg.lh + pg.rgap))) };
+}
+function pagePreset(page){ const pg = PAGES[page], g = fitGrid(page); return centerMargins({ page, pw:PAGES.R1116.w, cols:g.cols, rows:g.rows, lw:pg.lw, lh:pg.lh, gap:pg.gap, rgap:pg.rgap, top:0, left:0 }); }
 function printOpts(){
-  const d = { cat:'', showName:true, showLoc:false, skip:0, guide:true, qrBox:true, ...pagePreset('A3') };
-  const P = { ...d, ...LS.get('printOpts2', {}) };
-  if (!PAGES[P.page]) Object.assign(P, pagePreset('A3'));
+  const saved = LS.get('printOpts3', {}); setRatioWidth(saved.pw || 220);
+  const d = { cat:'', showName:true, showLoc:false, skip:0, guide:true, qrBox:true, ...pagePreset('R1116') };
+  const P = { ...d, ...saved };
+  if (!PAGES[P.page]) Object.assign(P, pagePreset('R1116'));
   return P;
 }
 function vPrint(preset){
@@ -864,7 +878,10 @@ function vPrint(preset){
       <div class="field"><label class="label">Kaunse assets</label><select class="select" id="pSrc">
         ${S.sel.size ? `<option value="sel">Selected (${S.sel.size})</option>` : ''}<option value="filter">Current filter on Assets page (${filtered().length})</option><option value="all">All assets (${S.assets.length})</option>
         ${uniq('category').map(c => `<option value="cat:${esc(c)}">Category: ${esc(c)} (${S.assets.filter(a=>a.category===c).length})</option>`).join('')}</select></div>
-      <div class="field"><label class="label">Page size</label><select class="select" id="pPage"><option value="A3" ${P.page==='A3'?'selected':''}>A3 (297 × 420 mm)</option><option value="A4" ${P.page==='A4'?'selected':''}>A4 (210 × 297 mm)</option></select></div>
+      <div class="field"><label class="label">Page size</label><select class="select" id="pPage">
+        <option value="R1116" ${P.page==='R1116'?'selected':''}>11 : 16 ratio (custom)</option>
+        <option value="A3" ${P.page==='A3'?'selected':''}>A3 (297 × 420 mm)</option><option value="A4" ${P.page==='A4'?'selected':''}>A4 (210 × 297 mm)</option></select></div>
+      <div class="field" id="pPwWrap" style="${P.page==='R1116'?'':'display:none'}"><label class="label">11:16 page width (mm) → height <b id="pPh">${PAGES.R1116.h}</b> mm</label><input class="input" type="number" step="1" min="50" max="600" id="pPw" value="${PAGES.R1116.w}"></div>
       <div class="field"><label class="label">Skip labels (half-used sheet)</label><input class="input" type="number" min="0" id="pSkip" value="${P.skip}"></div>
       <div class="field"><label class="label">&nbsp;</label><button class="btn" data-act="pCenter" style="width:100%;justify-content:center">⤢ Page ke center me set karo</button></div>
     </div>
@@ -881,46 +898,127 @@ function vPrint(preset){
       <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" class="cb" id="pLoc" ${P.showLoc?'checked':''}> Location / Dept dikhao</label>
       <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" class="cb" id="pGuide" ${P.guide?'checked':''}> Preview me guide lines</label>
       <span id="pInfo" style="color:var(--muted);margin-left:auto"></span>
+      <button class="btn" data-act="dlSheetsPng">${ic('dl')} Download PNG (transparent)</button>
       <button class="btn btn-primary" data-act="doPrint">${ic('print')} Print</button>
     </div>
-    <p class="pnote" style="margin-top:10px">🖨️ Print dialog me: <b>Paper size = <span id="pPaper">${P.page}</span></b> · <b>Margins = None</b> · <b>Scale = 100% / Actual size</b> (Fit to page OFF). Pehle ek plain page pe test print karke sticker sheet pe rakh ke check karo.</p>
+    <p class="pnote" style="margin-top:10px">🖨️ Print dialog me: <b>Paper size = <span id="pPaper">${PAGE_NAME[P.page]}</span></b> (11:16 pe browser khud custom size le lega) · <b>Margins = None</b> · <b>Scale = 100% / Actual size</b> (Fit to page OFF).<br>🖼️ <b>PNG</b> = har sheet ek 300 DPI PNG, page 11:16 / jo size select hai — background transparent, sirf QR ke peeche white box. 1 se zyada sheet ho to ZIP me aayengi.</p>
     ${baseUrl().startsWith('http') ? '' : `<div class="err" style="margin-top:14px">QR link "${esc(baseUrl())}" galat lag raha hai — Settings me apni live site ka URL daalo phir print karo.</div>`}
     <div class="sheets-wrap" id="sheets"></div></div></div>`;
   if (P.preset){ const o = [...$('#pSrc').options].find(o => o.value === P.preset); if (o) $('#pSrc').value = P.preset; }
-  $('#pPage').onchange = () => { const pr = pagePreset($('#pPage').value); [['pCols','cols'],['pRows','rows'],['pLw','lw'],['pLh','lh'],['pGap','gap'],['pRgap','rgap'],['pTop','top'],['pLeft','left']].forEach(([id,k]) => $('#'+id).value = pr[k]); drawSheets(); };
+  const applyPreset = () => { const pr = pagePreset($('#pPage').value); [['pCols','cols'],['pRows','rows'],['pLw','lw'],['pLh','lh'],['pGap','gap'],['pRgap','rgap'],['pTop','top'],['pLeft','left']].forEach(([id,k]) => $('#'+id).value = pr[k]); drawSheets(); };
+  $('#pPage').onchange = () => { $('#pPwWrap').style.display = $('#pPage').value === 'R1116' ? '' : 'none'; applyPreset(); };
+  $('#pPw').onchange = () => { const pg = setRatioWidth($('#pPw').value); $('#pPw').value = pg.w; $('#pPh').textContent = pg.h; applyPreset(); };
   const redraw = () => drawSheets(); $$('#pSrc,#pSkip,#pCols,#pRows,#pLw,#pLh,#pGap,#pRgap,#pTop,#pLeft,#pBox,#pName,#pLoc,#pGuide').forEach(el => el.onchange = redraw); redraw();
 }
 function readPrintOpts(){
   const n = (id, d) => { const v = parseFloat($('#'+id).value); return isFinite(v) ? v : d; };
-  const P = { page:$('#pPage').value, cols:Math.max(1, Math.round(n('pCols',4))), rows:Math.max(1, Math.round(n('pRows',8))), lw:Math.max(10, n('pLw',63.5)), lh:Math.max(10, n('pLh',46.6)),
+  const P = { page:$('#pPage').value, pw:PAGES.R1116.w, cols:Math.max(1, Math.round(n('pCols',4))), rows:Math.max(1, Math.round(n('pRows',8))), lw:Math.max(10, n('pLw',63.5)), lh:Math.max(10, n('pLh',46.6)),
     gap:Math.max(0, n('pGap',0)), rgap:Math.max(0, n('pRgap',0)), top:n('pTop',0), left:n('pLeft',0), skip:Math.max(0, Math.round(n('pSkip',0))),
     qrBox:$('#pBox').checked, showName:$('#pName').checked, showLoc:$('#pLoc').checked, guide:$('#pGuide').checked };
   P.skip = Math.min(P.skip, P.cols*P.rows - 1); return P;
 }
 function setPageCss(page){ let st = $('#pageSize'); if (!st){ st = document.createElement('style'); st.id = 'pageSize'; document.head.appendChild(st); }
-  st.textContent = `@page{size:${page} portrait;margin:0} @media print{#sheets .sheet{width:${PAGES[page].w}mm;height:${PAGES[page].h}mm}}`; }
+  const pg = PAGES[page], size = pg.ratio ? `${pg.w}mm ${pg.h}mm` : `${page} portrait`;
+  st.textContent = `@page{size:${size};margin:0} @media print{#sheets .sheet{width:${pg.w}mm;height:${pg.h}mm}}`; }
+function printList(src){
+  return src === 'sel' ? S.assets.filter(a => S.sel.has(a.id)) : src === 'all' ? S.assets : src === 'filter' ? filtered() : src.startsWith('one:') ? S.assets.filter(a => a.id === src.slice(4)) : S.assets.filter(a => a.category === src.slice(4));
+}
+function labelQrMm(P){ const textH = 9 + (P.showName ? 3.4 : 0) + (P.showLoc ? 3.4 : 0), boxPad = P.qrBox ? 3.8 : 0;
+  return Math.max(12, Math.min(P.lh - 4 - textH - boxPad, P.lw - 8 - boxPad, 34)); }
 function drawSheets(){
   const src = $('#pSrc').value, P = readPrintOpts(), pg = PAGES[P.page], per = P.cols * P.rows;
-  LS.set('printOpts2', P); setPageCss(P.page);
-  $('#pHead').textContent = `${P.page} · ${P.cols} × ${P.rows} = ${per} labels / sheet · label ${P.lw} × ${P.lh} mm`; $('#pPaper').textContent = P.page;
+  LS.set('printOpts3', P); setPageCss(P.page);
+  $('#pHead').textContent = `${PAGE_NAME[P.page]} (${pg.w} × ${pg.h} mm) · ${P.cols} × ${P.rows} = ${per} labels / sheet · label ${P.lw} × ${P.lh} mm`; $('#pPaper').textContent = pg.ratio ? `11:16 — ${pg.w} × ${pg.h} mm` : P.page;
   const usedW = P.left + P.cols*P.lw + (P.cols-1)*P.gap, usedH = P.top + P.rows*P.lh + (P.rows-1)*P.rgap;
   const over = usedW > pg.w + 0.01 || usedH > pg.h + 0.01 || P.left < 0 || P.top < 0;
   $('#pFit').innerHTML = over ? `<span style="color:var(--red);font-weight:700">⚠️ Labels page se bahar ja rahe hain (chahiye ${usedW.toFixed(1)} × ${usedH.toFixed(1)} mm, page ${pg.w} × ${pg.h} mm) — columns/rows, gap ya margin kam karo.</span>`
     : `Right me ${(pg.w - usedW).toFixed(1)} mm aur neeche ${(pg.h - usedH).toFixed(1)} mm bachega. Sheet ke hisaab se gap / margin badal sakte ho.`;
-  let list = src === 'sel' ? S.assets.filter(a => S.sel.has(a.id)) : src === 'all' ? S.assets : src === 'filter' ? filtered() : src.startsWith('one:') ? S.assets.filter(a => a.id === src.slice(4)) : S.assets.filter(a => a.category === src.slice(4));
+  const list = printList(src);
   const items = [...Array(P.skip).fill(null), ...list], pages = Math.ceil(items.length / per) || 0, org = esc(S.settings.org_name || 'Chirayu University');
   $('#pInfo').textContent = `${list.length} labels · ${pages} sheet(s)`;
-  // QR size follows the label: leaves room for header + Asset ID (+ name)
-  const textH = 9 + (P.showName ? 3.4 : 0) + (P.showLoc ? 3.4 : 0), boxPad = P.qrBox ? 3.8 : 0;
-  const q = Math.max(12, Math.min(P.lh - 4 - textH - boxPad, P.lw - 8 - boxPad, 34)).toFixed(2);
+  const q = labelQrMm(P).toFixed(2);
   let html = '';
   for (let p = 0; p < pages; p++){
-    html += `<div class="sheet ${P.page === 'A3' ? 'a3' : ''}" style="width:${pg.w}mm;height:${pg.h}mm">`;
+    html += `<div class="sheet ${pg.w > 250 ? 'a3' : ''}" style="width:${pg.w}mm;height:${pg.h}mm">`;
     items.slice(p*per, p*per+per).forEach((a, i) => { const c = i % P.cols, r = Math.floor(i / P.cols), x = P.left + c*(P.lw + P.gap), y = P.top + r*(P.lh + P.rgap);
       html += `<div class="lbl ${P.guide?'guide':''}" style="left:${x.toFixed(2)}mm;top:${y.toFixed(2)}mm;width:${P.lw}mm;height:${P.lh}mm">${a ? `<div class="org">${org}</div><div class="q ${P.qrBox?'box':''}" style="width:${q}mm;height:${q}mm">${qrSvg(assetUrl(a), 1)}</div><div class="ac">${esc(a.asset_code || a.uid)}</div>${P.showName && a.name ? `<div class="nm">${esc(a.name)}</div>` : ''}${P.showLoc ? `<div class="nm">${esc([a.location,a.department].filter(Boolean).join(' · '))}</div>` : ''}` : ''}</div>`; });
     html += '</div>';
   }
   $('#sheets').innerHTML = html || `<div class="empty">${ic('print')}<h4>Koi label nahi</h4></div>`;
+}
+
+/* ---- Transparent PNG export: har sheet = 1 PNG (300 DPI), sirf QR ke peeche white box ---- */
+const PNG_DPI = 300, MM = PNG_DPI / 25.4;
+function wrapLines(x, text, maxW, maxLines, breakAll){
+  const out = []; let line = '';
+  const tokens = breakAll ? [...text] : text.split(/(\s+)/);
+  for (const t of tokens){
+    const test = line + t;
+    if (x.measureText(test).width <= maxW || !line){ line = test; continue; }
+    out.push(line.trim()); line = t.trimStart();
+    if (out.length === maxLines) break;
+  }
+  if (out.length < maxLines && line.trim()) out.push(line.trim());
+  if (out.length === maxLines && out.join('').length < text.replace(/\s+/g,'').length){
+    let l = out[maxLines-1]; while (l && x.measureText(l + '…').width > maxW) l = l.slice(0, -1); out[maxLines-1] = l + '…'; }
+  return out;
+}
+function drawLabelPng(x, a, P, lx, ly, org){
+  const pt = v => v * 0.3528 * MM; // points -> px
+  const w = P.lw * MM, h = P.lh * MM, cx = lx + w/2, innerW = w - 6*MM;
+  const qmm = labelQrMm(P), pad = 1.6*MM, qpx = qmm*MM, box = qpx + pad*2;
+  // text blocks
+  const blocks = [];
+  x.font = `800 ${pt(8.5)}px "Plus Jakarta Sans", sans-serif`;
+  blocks.push({ font:x.font, color:'#0B2E59', lines:wrapLines(x, org, innerW, 2), lh:pt(8.5)*1.1, after:1*MM });
+  blocks.push({ qr:true, h:box, after:1*MM });
+  x.font = `600 ${pt(7.5)}px "JetBrains Mono", monospace`;
+  blocks.push({ font:x.font, color:'#000', lines:wrapLines(x, String(a.asset_code || a.uid), innerW, 3, true), lh:pt(7.5)*1.15, after:0 });
+  x.font = `500 ${pt(6.5)}px "Plus Jakarta Sans", sans-serif`;
+  if (P.showName && a.name) blocks.push({ font:x.font, color:'#333', lines:wrapLines(x, a.name, innerW, 2), lh:pt(6.5)*1.15, before:.6*MM });
+  const loc = [a.location, a.department].filter(Boolean).join(' · ');
+  if (P.showLoc && loc) blocks.push({ font:x.font, color:'#333', lines:wrapLines(x, loc, innerW, 2), lh:pt(6.5)*1.15, before:.6*MM });
+  const total = blocks.reduce((s, b) => s + (b.before||0) + (b.qr ? b.h : b.lines.length * b.lh) + (b.after||0), 0);
+  let y = ly + Math.max(2*MM, (h - total) / 2);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (const b of blocks){
+    y += b.before || 0;
+    if (b.qr){
+      const bx = cx - box/2;
+      x.fillStyle = '#fff'; roundRect(x, bx, y, box, box, 1.8*MM); x.fill();         // white box sirf QR ke peeche
+      const m = qrMatrix(assetUrl(a)), n = m.n + 2, cell = qpx / n, ox = bx + pad, oy = y + pad;
+      x.fillStyle = '#000';
+      for (let r = 0; r < m.n; r++) for (let c = 0; c < m.n; c++) if (m.dark(r,c)) x.fillRect(Math.floor(ox + (c+1)*cell), Math.floor(oy + (r+1)*cell), Math.ceil(cell), Math.ceil(cell));
+      y += b.h;
+    } else { x.font = b.font; x.fillStyle = b.color; b.lines.forEach(l => { x.fillText(l, cx, y + b.lh/2); y += b.lh; }); }
+    y += b.after || 0;
+  }
+}
+async function sheetsToPng(){
+  const P = readPrintOpts(), pg = PAGES[P.page], per = P.cols * P.rows, list = printList($('#pSrc').value);
+  if (!list.length) return toast('PNG ke liye koi label nahi', 'err');
+  try { await document.fonts.ready; } catch {}
+  const items = [...Array(P.skip).fill(null), ...list], pages = Math.ceil(items.length / per), org = S.settings.org_name || 'Chirayu University';
+  const W = Math.round(pg.w * MM), H = Math.round(pg.h * MM), files = [];
+  const tag = pg.ratio ? '11x16' : P.page, day = new Date().toISOString().slice(0,10);
+  toast(`${pages} PNG ban rahe hain…`, 'info');
+  for (let p = 0; p < pages; p++){
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const x = cv.getContext('2d'); // transparent
+    items.slice(p*per, p*per+per).forEach((a, i) => { if (!a) return; const c = i % P.cols, r = Math.floor(i / P.cols);
+      drawLabelPng(x, a, P, (P.left + c*(P.lw + P.gap)) * MM, (P.top + r*(P.lh + P.rgap)) * MM, org); });
+    const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+    files.push({ name:`AssetQR_${tag}_sheet-${String(p+1).padStart(2,'0')}_${day}.png`, blob });
+    await new Promise(r => setTimeout(r, 0));
+  }
+  if (files.length === 1 || !window.JSZip){
+    for (const f of files){ const u = URL.createObjectURL(f.blob); download(u, f.name); setTimeout(() => URL.revokeObjectURL(u), 4000); await new Promise(r => setTimeout(r, 300)); }
+  } else {
+    const zip = new JSZip(); files.forEach(f => zip.file(f.name, f.blob));
+    const z = await zip.generateAsync({ type:'blob' }), u = URL.createObjectURL(z);
+    download(u, `AssetQR_${tag}_${files.length}-sheets_${day}.zip`); setTimeout(() => URL.revokeObjectURL(u), 4000);
+  }
+  toast(`${list.length} QR · ${files.length} PNG download ho gaye`, 'ok');
 }
 
 /* ---------------- LOGS ---------------- */
@@ -1024,6 +1122,7 @@ const ACT = {
   printSel: () => { location.hash = '#/print'; },
   printOne: t => { closeOv(); location.hash = '#/print'; setTimeout(() => { const o = document.createElement('option'); o.value = 'one:' + t.dataset.id; o.textContent = 'This asset only'; $('#pSrc').prepend(o); $('#pSrc').value = o.value; drawSheets(); }, 60); },
   pCenter: () => { const P = centerMargins(readPrintOpts()); $('#pTop').value = P.top; $('#pLeft').value = P.left; drawSheets(); toast('Labels page ke center me set ho gaye'); },
+  dlSheetsPng: () => sheetsToPng(),
   doPrint: () => { if (!$('#sheets .sheet')) return toast('Print ke liye koi label nahi', 'err'); window.print(); },
   export: () => exportXlsx(filtered(), 'filtered'),
   exportSel: () => exportXlsx(S.assets.filter(a => S.sel.has(a.id)), 'selected'),
