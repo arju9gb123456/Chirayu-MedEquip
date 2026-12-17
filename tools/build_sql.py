@@ -2,6 +2,7 @@
 """Builds supabase/PLATFORM_SETUP.sql (Biomedical + IT + Master) from:
   supabase/setup.sql                 – base module (prefix meq_)
   supabase/src/module_ext.tpl.sql    – per-module extension ({P} = prefix)
+  supabase/src/user_perms.tpl.sql    – "User" role + permissions ({P} = prefix)
   supabase/src/master.sql            – master panel
 Run:  python3 tools/build_sql.py
 """
@@ -13,6 +14,7 @@ base = (SB / 'setup.sql').read_text()
 ext = (SB / 'src' / 'module_ext.tpl.sql').read_text()
 master = (SB / 'src' / 'master.sql').read_text()
 assetqr = (SB / 'src' / 'assetqr.sql').read_text()
+perms = (SB / 'src' / 'user_perms.tpl.sql').read_text()
 
 IT_PM = {
     'Default': ['Physical inspection: body, cables and ports free from damage', 'Dust cleaning with blower done',
@@ -70,7 +72,8 @@ def it_base(sql):
 
 def mod_ext(prefix, layout, barcode, header):
     return (ext.replace('{P}', prefix).replace('{LABEL_LAYOUT}', layout)
-               .replace('{LABEL_BARCODE}', barcode).replace('{LABEL_HEADER}', header))
+               .replace('{LABEL_BARCODE}', barcode).replace('{LABEL_HEADER}', header)
+            + '\n' + perms.replace('{P}', prefix))
 
 
 MODULES = [('bme', 'meq'), ('it', 'mit')]
@@ -90,6 +93,7 @@ def overview():
       'today',       (select count(*) from public.{p}_complaints where opened_at > now() - interval '24 hours'),
       'admins',      (select count(*) from public.{p}_users where role = 'admin' and active and not is_system),
       'technicians', (select count(*) from public.{p}_users where role = 'technician' and active),
+      'users',       (select count(*) from public.{p}_users where role = 'user' and active),
       'last_complaint', (select max(opened_at) from public.{p}_complaints))""")
     parts.append("""    'aqr', jsonb_build_object(
       'assets',     (select count(*) from public.aqr_assets),

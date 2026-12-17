@@ -108,8 +108,10 @@ $$;
 -- ------------------------------------------------------------ admin
 create or replace function public.{P}_admin_data(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
+declare u public.{P}_users; v_cmp boolean;
 begin
-  perform public.{P}__auth(p_token, 'admin');
+  u := public.{P}__auth(p_token, 'hub');
+  v_cmp := public.{P}__can(u, 'complaint_view');
   return jsonb_build_object(
     'equipment', coalesce((select jsonb_agg((to_jsonb(e) - 'img_front' - 'img_back' - 'img_label')
                                             || jsonb_build_object('doc_count',
@@ -117,10 +119,13 @@ begin
                                             order by e.created_at desc)
                              from public.{P}_equipment e), '[]'::jsonb),
     'complaints', coalesce((select jsonb_agg(public.{P}__complaint_json(c) order by c.opened_at desc)
-                              from (select * from public.{P}_complaints order by opened_at desc limit 5000) c),
+                              from (select * from public.{P}_complaints where v_cmp
+                                     order by opened_at desc limit 5000) c),
                            '[]'::jsonb),
-    'users', coalesce((select jsonb_agg(public.{P}__user_json(u) order by u.role, u.name)
-                         from public.{P}_users u where not u.is_system), '[]'::jsonb),
+    'users', coalesce((select jsonb_agg(public.{P}__user_json(x) order by x.role, x.name)
+                         from public.{P}_users x
+                        where not x.is_system
+                          and (u.role = 'admin' or x.role = 'technician' or x.id = u.id)), '[]'::jsonb),
     'settings', coalesce((select jsonb_object_agg(key, value) from public.{P}_settings), '{}'::jsonb)
   );
 end $$;
@@ -130,9 +135,10 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.{P}_users; e public.{P}_equipment; v_id text := nullif(trim(coalesce(p_data->>'id','')),'');
         v_has_extra boolean := p_data ? 'extra'; v_extra jsonb := public.{P}__clean_extra(p_data->'extra');
 begin
-  u := public.{P}__auth(p_token, 'admin');
+  u := public.{P}__auth(p_token, 'equip_add|equip_edit');
   if trim(coalesce(p_data->>'name','')) = '' then raise exception 'NAME_REQUIRED'; end if;
   if v_id is not null and exists (select 1 from public.{P}_equipment where id = v_id) then
+    if not public.{P}__can(u, 'equip_edit') then raise exception 'FORBIDDEN'; end if;
     update public.{P}_equipment set
       name = trim(p_data->>'name'),
       category = coalesce(p_data->>'category',''), manufacturer = coalesce(p_data->>'manufacturer',''),
@@ -154,6 +160,7 @@ begin
       updated_at = now()
     where id = v_id returning * into e;
   else
+    if not public.{P}__can(u, 'equip_add') then raise exception 'FORBIDDEN'; end if;
     insert into public.{P}_equipment(name, category, manufacturer, model, serial, department, location,
       status, contract_type, contract_from, contract_to, criticality, consumables, last_maint, next_maint,
       calibration_done, next_calibration, img_front, img_back, img_label, extra)
@@ -180,7 +187,7 @@ declare me public.{P}_users; u public.{P}_users; v_id uuid := nullif(p_data->>'i
         v_active boolean := coalesce((p_data->>'active')::boolean, true);
 begin
   me := public.{P}__auth(p_token, 'admin');
-  if v_role not in ('admin','technician') then raise exception 'INVALID_ROLE'; end if;
+  if v_role not in ('admin','technician','user') then raise exception 'INVALID_ROLE'; end if;
   if trim(coalesce(p_data->>'name','')) = '' then raise exception 'NAME_REQUIRED'; end if;
   if v_role = 'technician' then
     if v_mobile !~ '^\d{10}$' then raise exception 'INVALID_MOBILE'; end if;
@@ -198,9 +205,10 @@ begin
 
   if v_id is null then
     if v_pin = '' then raise exception 'PIN_REQUIRED'; end if;
-    insert into public.{P}_users(role, name, post, mobile, username, pin_hash, active)
+    insert into public.{P}_users(role, name, post, mobile, username, pin_hash, active, perms)
     values (v_role, trim(p_data->>'name'), coalesce(p_data->>'post',''), v_mobile, v_username,
-            extensions.crypt(v_pin, extensions.gen_salt('bf')), v_active)
+            extensions.crypt(v_pin, extensions.gen_salt('bf')), v_active,
+            case when v_role = 'user' then public.{P}__clean_perms(p_data->'perms') else '{}'::jsonb end)
     returning * into u;
   else
     select * into u from public.{P}_users where id = v_id and not is_system;
@@ -212,6 +220,8 @@ begin
     update public.{P}_users set
       role = v_role, name = trim(p_data->>'name'), post = coalesce(p_data->>'post',''),
       mobile = v_mobile, username = v_username, active = v_active,
+      perms = case when v_role <> 'user' then '{}'::jsonb
+                   when p_data ? 'perms' then public.{P}__clean_perms(p_data->'perms') else perms end,
       pin_hash = case when v_pin <> '' then extensions.crypt(v_pin, extensions.gen_salt('bf')) else pin_hash end,
       failed_attempts = 0, locked_until = null
     where id = v_id returning * into u;
@@ -238,7 +248,7 @@ create or replace function public.{P}_save_settings(p_token uuid, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare k text; v jsonb;
 begin
-  perform public.{P}__auth(p_token, 'admin');
+  perform public.{P}__auth(p_token, 'settings');
   for k, v in select * from jsonb_each(p_data) loop
     if k in ('tat_critical','tat_noncritical','remind_days_maint','remind_days_cal',
              'remind_days_contract','public_base_url','popup_on_login','poll_minutes',

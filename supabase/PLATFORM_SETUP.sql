@@ -307,7 +307,7 @@ $$;
 create or replace function public.meq_admin_data(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 begin
-  perform public.meq__auth(p_token, 'admin');
+  perform public.meq__auth(p_token, 'hub');
   return jsonb_build_object(
     'equipment', coalesce((select jsonb_agg(to_jsonb(e) - 'img_front' - 'img_back' - 'img_label'
                                             order by e.created_at desc)
@@ -325,7 +325,7 @@ create or replace function public.meq_save_equipment(p_token uuid, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.meq_users; e public.meq_equipment; v_id text := nullif(trim(coalesce(p_data->>'id','')),'');
 begin
-  u := public.meq__auth(p_token, 'admin');
+  u := public.meq__auth(p_token, 'equip_add|equip_edit');
   if trim(coalesce(p_data->>'name','')) = '' then raise exception 'NAME_REQUIRED'; end if;
   if v_id is not null and exists (select 1 from public.meq_equipment where id = v_id) then
     update public.meq_equipment set
@@ -369,7 +369,7 @@ create or replace function public.meq_delete_equipment(p_token uuid, p_ids text[
 returns int language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
-  perform public.meq__auth(p_token, 'admin');
+  perform public.meq__auth(p_token, 'equip_delete');
   delete from public.meq_equipment where id = any(p_ids);
   get diagnostics n = row_count;
   return n;
@@ -379,7 +379,7 @@ create or replace function public.meq_save_complaint(p_token uuid, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.meq_users; c public.meq_complaints; v_status text; v_assign uuid;
 begin
-  u := public.meq__auth(p_token, 'admin');
+  u := public.meq__auth(p_token, 'complaint_edit');
   select * into c from public.meq_complaints where id = (p_data->>'id')::uuid;
   if not found then raise exception 'NOT_FOUND'; end if;
   v_status := coalesce(nullif(p_data->>'status',''), c.status);
@@ -407,7 +407,7 @@ create or replace function public.meq_close_complaint(p_token uuid, p_id uuid, p
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.meq_users; c public.meq_complaints;
 begin
-  u := public.meq__auth(p_token, 'admin');
+  u := public.meq__auth(p_token, 'complaint_close');
   if trim(coalesce(p_notes,'')) = '' then raise exception 'NOTES_REQUIRED'; end if;
   update public.meq_complaints
      set status = 'Closed', resolution_notes = trim(p_notes), closed_at = now(), closed_by = u.name,
@@ -420,7 +420,7 @@ end $$;
 create or replace function public.meq_delete_complaint(p_token uuid, p_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  perform public.meq__auth(p_token, 'admin');
+  perform public.meq__auth(p_token, 'complaint_delete');
   delete from public.meq_complaints where id = p_id;
 end $$;
 
@@ -490,7 +490,7 @@ create or replace function public.meq_save_settings(p_token uuid, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare k text; v jsonb;
 begin
-  perform public.meq__auth(p_token, 'admin');
+  perform public.meq__auth(p_token, 'settings');
   for k, v in select * from jsonb_each(p_data) loop
     if k in ('tat_critical','tat_noncritical','remind_days_maint','remind_days_cal',
              'remind_days_contract','public_base_url','popup_on_login','poll_minutes',
@@ -581,7 +581,7 @@ revoke all on public.meq_documents from anon, authenticated;
 create or replace function public.meq_doc_list(p_token uuid, p_equipment_id text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 begin
-  perform public.meq__auth(p_token, 'admin');
+  perform public.meq__auth(p_token, 'hub');
   return coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'equipment_id', d.equipment_id, 'kind', d.kind,
             'file_name', d.file_name, 'mime', d.mime, 'size_bytes', d.size_bytes, 'note', d.note,
             'uploaded_by', d.uploaded_by, 'created_at', d.created_at) order by d.created_at desc)
@@ -594,7 +594,7 @@ create or replace function public.meq_doc_add(p_token uuid, p_equipment_id text,
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.meq_users; d public.meq_documents; v_size int;
 begin
-  u := public.meq__auth(p_token, 'admin');
+  u := public.meq__auth(p_token, 'doc_add');
   if not exists (select 1 from public.meq_equipment where id = trim(p_equipment_id)) then raise exception 'EQUIPMENT_NOT_FOUND'; end if;
   if p_kind not in ('invoice','amc','cmc','warranty','calibration','service','other') then raise exception 'INVALID_DOC_TYPE'; end if;
   if p_mime not in ('application/pdf','image/jpeg','image/png','image/webp') then raise exception 'INVALID_FILE_TYPE'; end if;
@@ -615,7 +615,7 @@ create or replace function public.meq_doc_get(p_token uuid, p_id uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare d public.meq_documents;
 begin
-  perform public.meq__auth(p_token, 'admin');
+  perform public.meq__auth(p_token, 'hub');
   select * into d from public.meq_documents where id = p_id;
   if not found then raise exception 'NOT_FOUND'; end if;
   return jsonb_build_object('file_name', d.file_name, 'mime', d.mime, 'data', d.data);
@@ -625,7 +625,7 @@ end $$;
 create or replace function public.meq_doc_delete(p_token uuid, p_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  perform public.meq__auth(p_token, 'admin');
+  perform public.meq__auth(p_token, 'doc_delete');
   delete from public.meq_documents where id = p_id;
 end $$;
 
@@ -633,7 +633,7 @@ end $$;
 create or replace function public.meq_admin_data(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 begin
-  perform public.meq__auth(p_token, 'admin');
+  perform public.meq__auth(p_token, 'hub');
   return jsonb_build_object(
     'equipment', coalesce((select jsonb_agg((to_jsonb(e) - 'img_front' - 'img_back' - 'img_label')
                                             || jsonb_build_object('doc_count',
@@ -858,7 +858,7 @@ create or replace function public.meq_audit_list(p_token uuid, p_before bigint d
                                                  p_limit int default 200)
 returns jsonb language plpgsql security definer set search_path = public as $$
 begin
-  perform public.meq__auth(p_token, 'admin');
+  perform public.meq__auth(p_token, 'audit_view');
   return coalesce((select jsonb_agg(to_jsonb(a) order by a.id desc) from (
       select * from public.meq_audit
        where p_before is null or id < p_before
@@ -951,7 +951,7 @@ declare u public.meq_users; v text;
 begin
   u := public.meq__auth(p_token);
   select photo into v from public.meq_complaints
-   where id = p_id and (u.role = 'admin' or assigned_to = u.id);
+   where id = p_id and (public.meq__can(u, 'complaint_view') or assigned_to = u.id);
   if not found then raise exception 'NOT_FOUND'; end if;
   return v;
 end $$;
@@ -962,7 +962,7 @@ create or replace function public.meq_close_complaint(p_token uuid, p_id uuid, p
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.meq_users; c public.meq_complaints; v_parts jsonb;
 begin
-  u := public.meq__auth(p_token, 'admin');
+  u := public.meq__auth(p_token, 'complaint_close');
   if trim(coalesce(p_notes,'')) = '' then raise exception 'NOTES_REQUIRED'; end if;
   select * into c from public.meq_complaints where id = p_id and status <> 'Closed';
   if not found then raise exception 'NOT_FOUND'; end if;
@@ -978,12 +978,15 @@ create or replace function public.meq_save_complaint(p_token uuid, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.meq_users; c public.meq_complaints; v_status text; v_assign uuid; v_parts jsonb;
 begin
-  u := public.meq__auth(p_token, 'admin');
+  u := public.meq__auth(p_token, 'complaint_edit');
   select * into c from public.meq_complaints where id = (p_data->>'id')::uuid;
   if not found then raise exception 'NOT_FOUND'; end if;
   v_status := coalesce(nullif(p_data->>'status',''), c.status);
   v_assign := nullif(p_data->>'assigned_to','')::uuid;
   v_parts  := case when p_data ? 'parts' then public.meq__clean_parts(p_data->'parts') else c.parts end;
+  if v_status = 'Closed' and c.status <> 'Closed' and not public.meq__can(u, 'complaint_close') then
+    raise exception 'FORBIDDEN';
+  end if;
   if v_status = 'Closed' and trim(coalesce(p_data->>'resolution_notes', c.resolution_notes)) = '' then
     raise exception 'NOTES_REQUIRED';
   end if;
@@ -1009,7 +1012,7 @@ create or replace function public.meq_complaint_escalate(p_token uuid, p_id uuid
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.meq_users; c public.meq_complaints;
 begin
-  u := public.meq__auth(p_token, 'admin');
+  u := public.meq__auth(p_token, 'complaint_edit');
   update public.meq_complaints set escalated_at = now(), escalated_to = left(trim(coalesce(p_to,'')), 120),
          updated_at = now()
    where id = p_id and status <> 'Closed' returning * into c;
@@ -1041,7 +1044,7 @@ create or replace function public.meq_save_settings(p_token uuid, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare k text; v jsonb;
 begin
-  perform public.meq__auth(p_token, 'admin');
+  perform public.meq__auth(p_token, 'settings');
   for k, v in select * from jsonb_each(p_data) loop
     if k in ('tat_critical','tat_noncritical','remind_days_maint','remind_days_cal',
              'remind_days_contract','public_base_url','popup_on_login','poll_minutes',
@@ -1067,7 +1070,7 @@ create or replace function public.meq_pm_template_save(p_token uuid, p_category 
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.meq_users; v_items jsonb;
 begin
-  u := public.meq__auth(p_token, 'admin');
+  u := public.meq__auth(p_token, 'checklist_edit');
   if trim(coalesce(p_category,'')) = '' then raise exception 'NAME_REQUIRED'; end if;
   select coalesce(jsonb_agg(left(trim(x), 300)), '[]'::jsonb) into v_items
     from jsonb_array_elements_text(case when jsonb_typeof(p_items) = 'array' then p_items else '[]'::jsonb end) x
@@ -1085,6 +1088,7 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.meq_users; e public.meq_equipment; r public.meq_pm_records; v_date date; v_next date;
 begin
   u := public.meq__auth(p_token);
+  if u.role = 'user' and not public.meq__can(u, 'pm_add') then raise exception 'FORBIDDEN'; end if;
   select * into e from public.meq_equipment where id = trim(coalesce(p_data->>'equipment_id',''));
   if not found then raise exception 'EQUIPMENT_NOT_FOUND'; end if;
   if jsonb_typeof(p_data->'results') <> 'array' or jsonb_array_length(p_data->'results') = 0 then
@@ -1127,7 +1131,7 @@ begin
                      order by r.pm_date desc, r.created_at desc)
      from (select * from public.meq_pm_records
             where (p_equipment_id is null or equipment_id = p_equipment_id)
-              and (u.role = 'admin' or done_by_id = u.id)
+              and (public.meq__can(u, 'nabh_view') or done_by_id = u.id)
             order by pm_date desc, created_at desc limit 3000) r
      join public.meq_equipment e on e.id = r.equipment_id), '[]'::jsonb);
 end $$;
@@ -1139,7 +1143,7 @@ begin
   u := public.meq__auth(p_token);
   select to_jsonb(r) || jsonb_build_object('equipment', to_jsonb(e) - 'img_front' - 'img_back' - 'img_label') into v
     from public.meq_pm_records r join public.meq_equipment e on e.id = r.equipment_id
-   where r.id = p_id and (u.role = 'admin' or r.done_by_id = u.id);
+   where r.id = p_id and (public.meq__can(u, 'nabh_view') or r.done_by_id = u.id);
   if v is null then raise exception 'NOT_FOUND'; end if;
   return v;
 end $$;
@@ -1147,7 +1151,7 @@ end $$;
 create or replace function public.meq_pm_delete(p_token uuid, p_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  perform public.meq__auth(p_token, 'admin');
+  perform public.meq__auth(p_token, 'record_delete');
   delete from public.meq_pm_records where id = p_id;
 end $$;
 
@@ -1158,7 +1162,7 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.meq_users; e public.meq_equipment; v_doc uuid; r public.meq_calibrations;
         v_date date; v_next date; v_size int;
 begin
-  u := public.meq__auth(p_token, 'admin');
+  u := public.meq__auth(p_token, 'cal_add');
   select * into e from public.meq_equipment where id = trim(coalesce(p_data->>'equipment_id',''));
   if not found then raise exception 'EQUIPMENT_NOT_FOUND'; end if;
   if coalesce(p_file_data,'') = '' then raise exception 'CERTIFICATE_REQUIRED'; end if;
@@ -1194,7 +1198,7 @@ create or replace function public.meq_cal_delete(p_token uuid, p_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 declare v_doc uuid;
 begin
-  perform public.meq__auth(p_token, 'admin');
+  perform public.meq__auth(p_token, 'record_delete');
   delete from public.meq_calibrations where id = p_id returning doc_id into v_doc;
   if v_doc is not null then delete from public.meq_documents where id = v_doc; end if;
 end $$;
@@ -1205,7 +1209,7 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.meq_users; e public.meq_equipment; r public.meq_condemnations; v_id uuid := nullif(p_data->>'id','')::uuid;
         v_status text := coalesce(nullif(p_data->>'status',''), 'Proposed');
 begin
-  u := public.meq__auth(p_token, 'admin');
+  u := public.meq__auth(p_token, 'condemn_add');
   if v_status not in ('Proposed','Approved','Rejected') then raise exception 'INVALID_STATUS'; end if;
   if trim(coalesce(p_data->>'reason','')) = '' then raise exception 'REASON_REQUIRED'; end if;
   if v_id is null then
@@ -1258,7 +1262,7 @@ create or replace function public.meq_condemn_delete(p_token uuid, p_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 declare r public.meq_condemnations;
 begin
-  perform public.meq__auth(p_token, 'admin');
+  perform public.meq__auth(p_token, 'record_delete');
   delete from public.meq_condemnations where id = p_id returning * into r;
   if found and r.status = 'Approved' then
     update public.meq_equipment set status = coalesce(nullif(r.prev_status,''), 'Out of Service'), updated_at = now()
@@ -1270,7 +1274,7 @@ end $$;
 create or replace function public.meq_nabh_data(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 begin
-  perform public.meq__auth(p_token, 'admin');
+  perform public.meq__auth(p_token, 'nabh_view');
   return jsonb_build_object(
     'pm', public.meq_pm_list(p_token, null),
     'calibrations', coalesce((select jsonb_agg(to_jsonb(c) || jsonb_build_object('equipment_name', e.name, 'department', e.department)
@@ -1415,8 +1419,10 @@ $$;
 -- ------------------------------------------------------------ admin
 create or replace function public.meq_admin_data(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
+declare u public.meq_users; v_cmp boolean;
 begin
-  perform public.meq__auth(p_token, 'admin');
+  u := public.meq__auth(p_token, 'hub');
+  v_cmp := public.meq__can(u, 'complaint_view');
   return jsonb_build_object(
     'equipment', coalesce((select jsonb_agg((to_jsonb(e) - 'img_front' - 'img_back' - 'img_label')
                                             || jsonb_build_object('doc_count',
@@ -1424,10 +1430,13 @@ begin
                                             order by e.created_at desc)
                              from public.meq_equipment e), '[]'::jsonb),
     'complaints', coalesce((select jsonb_agg(public.meq__complaint_json(c) order by c.opened_at desc)
-                              from (select * from public.meq_complaints order by opened_at desc limit 5000) c),
+                              from (select * from public.meq_complaints where v_cmp
+                                     order by opened_at desc limit 5000) c),
                            '[]'::jsonb),
-    'users', coalesce((select jsonb_agg(public.meq__user_json(u) order by u.role, u.name)
-                         from public.meq_users u where not u.is_system), '[]'::jsonb),
+    'users', coalesce((select jsonb_agg(public.meq__user_json(x) order by x.role, x.name)
+                         from public.meq_users x
+                        where not x.is_system
+                          and (u.role = 'admin' or x.role = 'technician' or x.id = u.id)), '[]'::jsonb),
     'settings', coalesce((select jsonb_object_agg(key, value) from public.meq_settings), '{}'::jsonb)
   );
 end $$;
@@ -1437,9 +1446,10 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.meq_users; e public.meq_equipment; v_id text := nullif(trim(coalesce(p_data->>'id','')),'');
         v_has_extra boolean := p_data ? 'extra'; v_extra jsonb := public.meq__clean_extra(p_data->'extra');
 begin
-  u := public.meq__auth(p_token, 'admin');
+  u := public.meq__auth(p_token, 'equip_add|equip_edit');
   if trim(coalesce(p_data->>'name','')) = '' then raise exception 'NAME_REQUIRED'; end if;
   if v_id is not null and exists (select 1 from public.meq_equipment where id = v_id) then
+    if not public.meq__can(u, 'equip_edit') then raise exception 'FORBIDDEN'; end if;
     update public.meq_equipment set
       name = trim(p_data->>'name'),
       category = coalesce(p_data->>'category',''), manufacturer = coalesce(p_data->>'manufacturer',''),
@@ -1461,6 +1471,7 @@ begin
       updated_at = now()
     where id = v_id returning * into e;
   else
+    if not public.meq__can(u, 'equip_add') then raise exception 'FORBIDDEN'; end if;
     insert into public.meq_equipment(name, category, manufacturer, model, serial, department, location,
       status, contract_type, contract_from, contract_to, criticality, consumables, last_maint, next_maint,
       calibration_done, next_calibration, img_front, img_back, img_label, extra)
@@ -1487,7 +1498,7 @@ declare me public.meq_users; u public.meq_users; v_id uuid := nullif(p_data->>'i
         v_active boolean := coalesce((p_data->>'active')::boolean, true);
 begin
   me := public.meq__auth(p_token, 'admin');
-  if v_role not in ('admin','technician') then raise exception 'INVALID_ROLE'; end if;
+  if v_role not in ('admin','technician','user') then raise exception 'INVALID_ROLE'; end if;
   if trim(coalesce(p_data->>'name','')) = '' then raise exception 'NAME_REQUIRED'; end if;
   if v_role = 'technician' then
     if v_mobile !~ '^\d{10}$' then raise exception 'INVALID_MOBILE'; end if;
@@ -1505,9 +1516,10 @@ begin
 
   if v_id is null then
     if v_pin = '' then raise exception 'PIN_REQUIRED'; end if;
-    insert into public.meq_users(role, name, post, mobile, username, pin_hash, active)
+    insert into public.meq_users(role, name, post, mobile, username, pin_hash, active, perms)
     values (v_role, trim(p_data->>'name'), coalesce(p_data->>'post',''), v_mobile, v_username,
-            extensions.crypt(v_pin, extensions.gen_salt('bf')), v_active)
+            extensions.crypt(v_pin, extensions.gen_salt('bf')), v_active,
+            case when v_role = 'user' then public.meq__clean_perms(p_data->'perms') else '{}'::jsonb end)
     returning * into u;
   else
     select * into u from public.meq_users where id = v_id and not is_system;
@@ -1519,6 +1531,8 @@ begin
     update public.meq_users set
       role = v_role, name = trim(p_data->>'name'), post = coalesce(p_data->>'post',''),
       mobile = v_mobile, username = v_username, active = v_active,
+      perms = case when v_role <> 'user' then '{}'::jsonb
+                   when p_data ? 'perms' then public.meq__clean_perms(p_data->'perms') else perms end,
       pin_hash = case when v_pin <> '' then extensions.crypt(v_pin, extensions.gen_salt('bf')) else pin_hash end,
       failed_attempts = 0, locked_until = null
     where id = v_id returning * into u;
@@ -1545,7 +1559,7 @@ create or replace function public.meq_save_settings(p_token uuid, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare k text; v jsonb;
 begin
-  perform public.meq__auth(p_token, 'admin');
+  perform public.meq__auth(p_token, 'settings');
   for k, v in select * from jsonb_each(p_data) loop
     if k in ('tat_critical','tat_noncritical','remind_days_maint','remind_days_cal',
              'remind_days_contract','public_base_url','popup_on_login','poll_minutes',
@@ -1572,6 +1586,84 @@ grant execute on function
   public.meq_save_user(uuid, jsonb), public.meq_delete_user(uuid, uuid),
   public.meq_save_settings(uuid, jsonb)
 to anon, authenticated;
+
+-- =====================================================================
+--  Chirayu Platform — "User" role with admin-controlled permissions
+--  for prefix "meq_"
+--   * roles: admin (full access) · technician (My Jobs) · user (data entry)
+--   * a user can do only what the admin ticked in users.perms
+--   * the server checks every permission; hiding buttons is only cosmetic
+--  Safe to re-run.
+-- =====================================================================
+
+alter table public.meq_users add column if not exists perms jsonb not null default '{}'::jsonb;
+alter table public.meq_users drop constraint if exists meq_users_role_check;
+alter table public.meq_users add constraint meq_users_role_check
+  check (role in ('admin','technician','user'));
+
+-- every permission an admin can tick for a user
+create or replace function public.meq__perm_keys()
+returns text[] language sql immutable as $$
+  select array['equip_view','equip_add','equip_edit','equip_delete','doc_add','doc_delete','qr_print',
+               'complaint_view','complaint_edit','complaint_close','complaint_delete',
+               'nabh_view','pm_add','cal_add','condemn_add','record_delete','checklist_edit','audit_view',
+               'tech_view','settings'];
+$$;
+
+create or replace function public.meq__clean_perms(p jsonb)
+returns jsonb language sql immutable set search_path = public as $$
+  select coalesce(jsonb_object_agg(k, true), '{}'::jsonb)
+    from unnest(public.meq__perm_keys()) k
+   where p is not null and jsonb_typeof(p) = 'object' and (p->>k) = 'true';
+$$;
+
+create or replace function public.meq__user_json(u public.meq_users)
+returns jsonb language sql immutable set search_path = public as $$
+  select jsonb_build_object('id',u.id,'role',u.role,'name',u.name,'post',u.post,
+                            'mobile',u.mobile,'username',u.username,'active',u.active,
+                            'created_at',u.created_at,
+                            'perms', case when u.role = 'user' then u.perms else '{}'::jsonb end);
+$$;
+
+-- admin can do everything; a user only what is ticked. p_perm may be 'a|b' (any of)
+create or replace function public.meq__can(u public.meq_users, p_perm text)
+returns boolean language sql stable set search_path = public as $$
+  select u.role = 'admin'
+      or (u.role = 'user' and exists (select 1 from unnest(string_to_array(p_perm, '|')) k
+                                       where (u.perms->>trim(k)) = 'true'));
+$$;
+
+-- p_role: null = any login · 'admin'/'technician'/'user' = exact role
+--         'hub' = admin or user · anything else = permission key(s)
+create or replace function public.meq__auth(p_token uuid, p_role text default null)
+returns public.meq_users
+language plpgsql security definer set search_path = public, extensions as $$
+declare u public.meq_users;
+begin
+  select usr.* into u
+    from public.meq_sessions s join public.meq_users usr on usr.id = s.user_id
+   where s.token = p_token and s.expires_at > now() and usr.active;
+  if not found then raise exception 'SESSION_EXPIRED'; end if;
+  if p_role is null then
+    null;
+  elsif p_role in ('admin','technician','user') then
+    if u.role <> p_role then raise exception 'FORBIDDEN'; end if;
+  elsif p_role = 'hub' then
+    if u.role not in ('admin','user') then raise exception 'FORBIDDEN'; end if;
+  elsif not public.meq__can(u, p_role) then
+    raise exception 'FORBIDDEN';
+  end if;
+  update public.meq_sessions set expires_at = now() + interval '12 hours' where token = p_token;
+  perform set_config('meq.user', u.name, true);
+  perform set_config('meq.role', u.role, true);
+  return u;
+end $$;
+
+revoke execute on function public.meq__perm_keys() from public, anon, authenticated;
+revoke execute on function public.meq__clean_perms(jsonb) from public, anon, authenticated;
+revoke execute on function public.meq__user_json(public.meq_users) from public, anon, authenticated;
+revoke execute on function public.meq__can(public.meq_users, text) from public, anon, authenticated;
+revoke execute on function public.meq__auth(uuid, text) from public, anon, authenticated;
 
 
 -- #####################################################################
@@ -1863,7 +1955,7 @@ $$;
 create or replace function public.mit_admin_data(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 begin
-  perform public.mit__auth(p_token, 'admin');
+  perform public.mit__auth(p_token, 'hub');
   return jsonb_build_object(
     'equipment', coalesce((select jsonb_agg(to_jsonb(e) - 'img_front' - 'img_back' - 'img_label'
                                             order by e.created_at desc)
@@ -1881,7 +1973,7 @@ create or replace function public.mit_save_equipment(p_token uuid, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.mit_users; e public.mit_equipment; v_id text := nullif(trim(coalesce(p_data->>'id','')),'');
 begin
-  u := public.mit__auth(p_token, 'admin');
+  u := public.mit__auth(p_token, 'equip_add|equip_edit');
   if trim(coalesce(p_data->>'name','')) = '' then raise exception 'NAME_REQUIRED'; end if;
   if v_id is not null and exists (select 1 from public.mit_equipment where id = v_id) then
     update public.mit_equipment set
@@ -1925,7 +2017,7 @@ create or replace function public.mit_delete_equipment(p_token uuid, p_ids text[
 returns int language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
-  perform public.mit__auth(p_token, 'admin');
+  perform public.mit__auth(p_token, 'equip_delete');
   delete from public.mit_equipment where id = any(p_ids);
   get diagnostics n = row_count;
   return n;
@@ -1935,7 +2027,7 @@ create or replace function public.mit_save_complaint(p_token uuid, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.mit_users; c public.mit_complaints; v_status text; v_assign uuid;
 begin
-  u := public.mit__auth(p_token, 'admin');
+  u := public.mit__auth(p_token, 'complaint_edit');
   select * into c from public.mit_complaints where id = (p_data->>'id')::uuid;
   if not found then raise exception 'NOT_FOUND'; end if;
   v_status := coalesce(nullif(p_data->>'status',''), c.status);
@@ -1963,7 +2055,7 @@ create or replace function public.mit_close_complaint(p_token uuid, p_id uuid, p
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.mit_users; c public.mit_complaints;
 begin
-  u := public.mit__auth(p_token, 'admin');
+  u := public.mit__auth(p_token, 'complaint_close');
   if trim(coalesce(p_notes,'')) = '' then raise exception 'NOTES_REQUIRED'; end if;
   update public.mit_complaints
      set status = 'Closed', resolution_notes = trim(p_notes), closed_at = now(), closed_by = u.name,
@@ -1976,7 +2068,7 @@ end $$;
 create or replace function public.mit_delete_complaint(p_token uuid, p_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  perform public.mit__auth(p_token, 'admin');
+  perform public.mit__auth(p_token, 'complaint_delete');
   delete from public.mit_complaints where id = p_id;
 end $$;
 
@@ -2046,7 +2138,7 @@ create or replace function public.mit_save_settings(p_token uuid, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare k text; v jsonb;
 begin
-  perform public.mit__auth(p_token, 'admin');
+  perform public.mit__auth(p_token, 'settings');
   for k, v in select * from jsonb_each(p_data) loop
     if k in ('tat_critical','tat_noncritical','remind_days_maint','remind_days_cal',
              'remind_days_contract','public_base_url','popup_on_login','poll_minutes',
@@ -2137,7 +2229,7 @@ revoke all on public.mit_documents from anon, authenticated;
 create or replace function public.mit_doc_list(p_token uuid, p_equipment_id text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 begin
-  perform public.mit__auth(p_token, 'admin');
+  perform public.mit__auth(p_token, 'hub');
   return coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'equipment_id', d.equipment_id, 'kind', d.kind,
             'file_name', d.file_name, 'mime', d.mime, 'size_bytes', d.size_bytes, 'note', d.note,
             'uploaded_by', d.uploaded_by, 'created_at', d.created_at) order by d.created_at desc)
@@ -2150,7 +2242,7 @@ create or replace function public.mit_doc_add(p_token uuid, p_equipment_id text,
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.mit_users; d public.mit_documents; v_size int;
 begin
-  u := public.mit__auth(p_token, 'admin');
+  u := public.mit__auth(p_token, 'doc_add');
   if not exists (select 1 from public.mit_equipment where id = trim(p_equipment_id)) then raise exception 'EQUIPMENT_NOT_FOUND'; end if;
   if p_kind not in ('invoice','amc','cmc','warranty','calibration','service','other') then raise exception 'INVALID_DOC_TYPE'; end if;
   if p_mime not in ('application/pdf','image/jpeg','image/png','image/webp') then raise exception 'INVALID_FILE_TYPE'; end if;
@@ -2171,7 +2263,7 @@ create or replace function public.mit_doc_get(p_token uuid, p_id uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare d public.mit_documents;
 begin
-  perform public.mit__auth(p_token, 'admin');
+  perform public.mit__auth(p_token, 'hub');
   select * into d from public.mit_documents where id = p_id;
   if not found then raise exception 'NOT_FOUND'; end if;
   return jsonb_build_object('file_name', d.file_name, 'mime', d.mime, 'data', d.data);
@@ -2181,7 +2273,7 @@ end $$;
 create or replace function public.mit_doc_delete(p_token uuid, p_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  perform public.mit__auth(p_token, 'admin');
+  perform public.mit__auth(p_token, 'doc_delete');
   delete from public.mit_documents where id = p_id;
 end $$;
 
@@ -2189,7 +2281,7 @@ end $$;
 create or replace function public.mit_admin_data(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 begin
-  perform public.mit__auth(p_token, 'admin');
+  perform public.mit__auth(p_token, 'hub');
   return jsonb_build_object(
     'equipment', coalesce((select jsonb_agg((to_jsonb(e) - 'img_front' - 'img_back' - 'img_label')
                                             || jsonb_build_object('doc_count',
@@ -2420,7 +2512,7 @@ create or replace function public.mit_audit_list(p_token uuid, p_before bigint d
                                                  p_limit int default 200)
 returns jsonb language plpgsql security definer set search_path = public as $$
 begin
-  perform public.mit__auth(p_token, 'admin');
+  perform public.mit__auth(p_token, 'audit_view');
   return coalesce((select jsonb_agg(to_jsonb(a) order by a.id desc) from (
       select * from public.mit_audit
        where p_before is null or id < p_before
@@ -2513,7 +2605,7 @@ declare u public.mit_users; v text;
 begin
   u := public.mit__auth(p_token);
   select photo into v from public.mit_complaints
-   where id = p_id and (u.role = 'admin' or assigned_to = u.id);
+   where id = p_id and (public.mit__can(u, 'complaint_view') or assigned_to = u.id);
   if not found then raise exception 'NOT_FOUND'; end if;
   return v;
 end $$;
@@ -2524,7 +2616,7 @@ create or replace function public.mit_close_complaint(p_token uuid, p_id uuid, p
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.mit_users; c public.mit_complaints; v_parts jsonb;
 begin
-  u := public.mit__auth(p_token, 'admin');
+  u := public.mit__auth(p_token, 'complaint_close');
   if trim(coalesce(p_notes,'')) = '' then raise exception 'NOTES_REQUIRED'; end if;
   select * into c from public.mit_complaints where id = p_id and status <> 'Closed';
   if not found then raise exception 'NOT_FOUND'; end if;
@@ -2540,12 +2632,15 @@ create or replace function public.mit_save_complaint(p_token uuid, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.mit_users; c public.mit_complaints; v_status text; v_assign uuid; v_parts jsonb;
 begin
-  u := public.mit__auth(p_token, 'admin');
+  u := public.mit__auth(p_token, 'complaint_edit');
   select * into c from public.mit_complaints where id = (p_data->>'id')::uuid;
   if not found then raise exception 'NOT_FOUND'; end if;
   v_status := coalesce(nullif(p_data->>'status',''), c.status);
   v_assign := nullif(p_data->>'assigned_to','')::uuid;
   v_parts  := case when p_data ? 'parts' then public.mit__clean_parts(p_data->'parts') else c.parts end;
+  if v_status = 'Closed' and c.status <> 'Closed' and not public.mit__can(u, 'complaint_close') then
+    raise exception 'FORBIDDEN';
+  end if;
   if v_status = 'Closed' and trim(coalesce(p_data->>'resolution_notes', c.resolution_notes)) = '' then
     raise exception 'NOTES_REQUIRED';
   end if;
@@ -2571,7 +2666,7 @@ create or replace function public.mit_complaint_escalate(p_token uuid, p_id uuid
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.mit_users; c public.mit_complaints;
 begin
-  u := public.mit__auth(p_token, 'admin');
+  u := public.mit__auth(p_token, 'complaint_edit');
   update public.mit_complaints set escalated_at = now(), escalated_to = left(trim(coalesce(p_to,'')), 120),
          updated_at = now()
    where id = p_id and status <> 'Closed' returning * into c;
@@ -2603,7 +2698,7 @@ create or replace function public.mit_save_settings(p_token uuid, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare k text; v jsonb;
 begin
-  perform public.mit__auth(p_token, 'admin');
+  perform public.mit__auth(p_token, 'settings');
   for k, v in select * from jsonb_each(p_data) loop
     if k in ('tat_critical','tat_noncritical','remind_days_maint','remind_days_cal',
              'remind_days_contract','public_base_url','popup_on_login','poll_minutes',
@@ -2629,7 +2724,7 @@ create or replace function public.mit_pm_template_save(p_token uuid, p_category 
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.mit_users; v_items jsonb;
 begin
-  u := public.mit__auth(p_token, 'admin');
+  u := public.mit__auth(p_token, 'checklist_edit');
   if trim(coalesce(p_category,'')) = '' then raise exception 'NAME_REQUIRED'; end if;
   select coalesce(jsonb_agg(left(trim(x), 300)), '[]'::jsonb) into v_items
     from jsonb_array_elements_text(case when jsonb_typeof(p_items) = 'array' then p_items else '[]'::jsonb end) x
@@ -2647,6 +2742,7 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.mit_users; e public.mit_equipment; r public.mit_pm_records; v_date date; v_next date;
 begin
   u := public.mit__auth(p_token);
+  if u.role = 'user' and not public.mit__can(u, 'pm_add') then raise exception 'FORBIDDEN'; end if;
   select * into e from public.mit_equipment where id = trim(coalesce(p_data->>'equipment_id',''));
   if not found then raise exception 'EQUIPMENT_NOT_FOUND'; end if;
   if jsonb_typeof(p_data->'results') <> 'array' or jsonb_array_length(p_data->'results') = 0 then
@@ -2689,7 +2785,7 @@ begin
                      order by r.pm_date desc, r.created_at desc)
      from (select * from public.mit_pm_records
             where (p_equipment_id is null or equipment_id = p_equipment_id)
-              and (u.role = 'admin' or done_by_id = u.id)
+              and (public.mit__can(u, 'nabh_view') or done_by_id = u.id)
             order by pm_date desc, created_at desc limit 3000) r
      join public.mit_equipment e on e.id = r.equipment_id), '[]'::jsonb);
 end $$;
@@ -2701,7 +2797,7 @@ begin
   u := public.mit__auth(p_token);
   select to_jsonb(r) || jsonb_build_object('equipment', to_jsonb(e) - 'img_front' - 'img_back' - 'img_label') into v
     from public.mit_pm_records r join public.mit_equipment e on e.id = r.equipment_id
-   where r.id = p_id and (u.role = 'admin' or r.done_by_id = u.id);
+   where r.id = p_id and (public.mit__can(u, 'nabh_view') or r.done_by_id = u.id);
   if v is null then raise exception 'NOT_FOUND'; end if;
   return v;
 end $$;
@@ -2709,7 +2805,7 @@ end $$;
 create or replace function public.mit_pm_delete(p_token uuid, p_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  perform public.mit__auth(p_token, 'admin');
+  perform public.mit__auth(p_token, 'record_delete');
   delete from public.mit_pm_records where id = p_id;
 end $$;
 
@@ -2720,7 +2816,7 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.mit_users; e public.mit_equipment; v_doc uuid; r public.mit_calibrations;
         v_date date; v_next date; v_size int;
 begin
-  u := public.mit__auth(p_token, 'admin');
+  u := public.mit__auth(p_token, 'cal_add');
   select * into e from public.mit_equipment where id = trim(coalesce(p_data->>'equipment_id',''));
   if not found then raise exception 'EQUIPMENT_NOT_FOUND'; end if;
   if coalesce(p_file_data,'') = '' then raise exception 'CERTIFICATE_REQUIRED'; end if;
@@ -2756,7 +2852,7 @@ create or replace function public.mit_cal_delete(p_token uuid, p_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 declare v_doc uuid;
 begin
-  perform public.mit__auth(p_token, 'admin');
+  perform public.mit__auth(p_token, 'record_delete');
   delete from public.mit_calibrations where id = p_id returning doc_id into v_doc;
   if v_doc is not null then delete from public.mit_documents where id = v_doc; end if;
 end $$;
@@ -2767,7 +2863,7 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.mit_users; e public.mit_equipment; r public.mit_condemnations; v_id uuid := nullif(p_data->>'id','')::uuid;
         v_status text := coalesce(nullif(p_data->>'status',''), 'Proposed');
 begin
-  u := public.mit__auth(p_token, 'admin');
+  u := public.mit__auth(p_token, 'condemn_add');
   if v_status not in ('Proposed','Approved','Rejected') then raise exception 'INVALID_STATUS'; end if;
   if trim(coalesce(p_data->>'reason','')) = '' then raise exception 'REASON_REQUIRED'; end if;
   if v_id is null then
@@ -2820,7 +2916,7 @@ create or replace function public.mit_condemn_delete(p_token uuid, p_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 declare r public.mit_condemnations;
 begin
-  perform public.mit__auth(p_token, 'admin');
+  perform public.mit__auth(p_token, 'record_delete');
   delete from public.mit_condemnations where id = p_id returning * into r;
   if found and r.status = 'Approved' then
     update public.mit_equipment set status = coalesce(nullif(r.prev_status,''), 'Out of Service'), updated_at = now()
@@ -2832,7 +2928,7 @@ end $$;
 create or replace function public.mit_nabh_data(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 begin
-  perform public.mit__auth(p_token, 'admin');
+  perform public.mit__auth(p_token, 'nabh_view');
   return jsonb_build_object(
     'pm', public.mit_pm_list(p_token, null),
     'calibrations', coalesce((select jsonb_agg(to_jsonb(c) || jsonb_build_object('equipment_name', e.name, 'department', e.department)
@@ -2977,8 +3073,10 @@ $$;
 -- ------------------------------------------------------------ admin
 create or replace function public.mit_admin_data(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
+declare u public.mit_users; v_cmp boolean;
 begin
-  perform public.mit__auth(p_token, 'admin');
+  u := public.mit__auth(p_token, 'hub');
+  v_cmp := public.mit__can(u, 'complaint_view');
   return jsonb_build_object(
     'equipment', coalesce((select jsonb_agg((to_jsonb(e) - 'img_front' - 'img_back' - 'img_label')
                                             || jsonb_build_object('doc_count',
@@ -2986,10 +3084,13 @@ begin
                                             order by e.created_at desc)
                              from public.mit_equipment e), '[]'::jsonb),
     'complaints', coalesce((select jsonb_agg(public.mit__complaint_json(c) order by c.opened_at desc)
-                              from (select * from public.mit_complaints order by opened_at desc limit 5000) c),
+                              from (select * from public.mit_complaints where v_cmp
+                                     order by opened_at desc limit 5000) c),
                            '[]'::jsonb),
-    'users', coalesce((select jsonb_agg(public.mit__user_json(u) order by u.role, u.name)
-                         from public.mit_users u where not u.is_system), '[]'::jsonb),
+    'users', coalesce((select jsonb_agg(public.mit__user_json(x) order by x.role, x.name)
+                         from public.mit_users x
+                        where not x.is_system
+                          and (u.role = 'admin' or x.role = 'technician' or x.id = u.id)), '[]'::jsonb),
     'settings', coalesce((select jsonb_object_agg(key, value) from public.mit_settings), '{}'::jsonb)
   );
 end $$;
@@ -2999,9 +3100,10 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.mit_users; e public.mit_equipment; v_id text := nullif(trim(coalesce(p_data->>'id','')),'');
         v_has_extra boolean := p_data ? 'extra'; v_extra jsonb := public.mit__clean_extra(p_data->'extra');
 begin
-  u := public.mit__auth(p_token, 'admin');
+  u := public.mit__auth(p_token, 'equip_add|equip_edit');
   if trim(coalesce(p_data->>'name','')) = '' then raise exception 'NAME_REQUIRED'; end if;
   if v_id is not null and exists (select 1 from public.mit_equipment where id = v_id) then
+    if not public.mit__can(u, 'equip_edit') then raise exception 'FORBIDDEN'; end if;
     update public.mit_equipment set
       name = trim(p_data->>'name'),
       category = coalesce(p_data->>'category',''), manufacturer = coalesce(p_data->>'manufacturer',''),
@@ -3023,6 +3125,7 @@ begin
       updated_at = now()
     where id = v_id returning * into e;
   else
+    if not public.mit__can(u, 'equip_add') then raise exception 'FORBIDDEN'; end if;
     insert into public.mit_equipment(name, category, manufacturer, model, serial, department, location,
       status, contract_type, contract_from, contract_to, criticality, consumables, last_maint, next_maint,
       calibration_done, next_calibration, img_front, img_back, img_label, extra)
@@ -3049,7 +3152,7 @@ declare me public.mit_users; u public.mit_users; v_id uuid := nullif(p_data->>'i
         v_active boolean := coalesce((p_data->>'active')::boolean, true);
 begin
   me := public.mit__auth(p_token, 'admin');
-  if v_role not in ('admin','technician') then raise exception 'INVALID_ROLE'; end if;
+  if v_role not in ('admin','technician','user') then raise exception 'INVALID_ROLE'; end if;
   if trim(coalesce(p_data->>'name','')) = '' then raise exception 'NAME_REQUIRED'; end if;
   if v_role = 'technician' then
     if v_mobile !~ '^\d{10}$' then raise exception 'INVALID_MOBILE'; end if;
@@ -3067,9 +3170,10 @@ begin
 
   if v_id is null then
     if v_pin = '' then raise exception 'PIN_REQUIRED'; end if;
-    insert into public.mit_users(role, name, post, mobile, username, pin_hash, active)
+    insert into public.mit_users(role, name, post, mobile, username, pin_hash, active, perms)
     values (v_role, trim(p_data->>'name'), coalesce(p_data->>'post',''), v_mobile, v_username,
-            extensions.crypt(v_pin, extensions.gen_salt('bf')), v_active)
+            extensions.crypt(v_pin, extensions.gen_salt('bf')), v_active,
+            case when v_role = 'user' then public.mit__clean_perms(p_data->'perms') else '{}'::jsonb end)
     returning * into u;
   else
     select * into u from public.mit_users where id = v_id and not is_system;
@@ -3081,6 +3185,8 @@ begin
     update public.mit_users set
       role = v_role, name = trim(p_data->>'name'), post = coalesce(p_data->>'post',''),
       mobile = v_mobile, username = v_username, active = v_active,
+      perms = case when v_role <> 'user' then '{}'::jsonb
+                   when p_data ? 'perms' then public.mit__clean_perms(p_data->'perms') else perms end,
       pin_hash = case when v_pin <> '' then extensions.crypt(v_pin, extensions.gen_salt('bf')) else pin_hash end,
       failed_attempts = 0, locked_until = null
     where id = v_id returning * into u;
@@ -3107,7 +3213,7 @@ create or replace function public.mit_save_settings(p_token uuid, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare k text; v jsonb;
 begin
-  perform public.mit__auth(p_token, 'admin');
+  perform public.mit__auth(p_token, 'settings');
   for k, v in select * from jsonb_each(p_data) loop
     if k in ('tat_critical','tat_noncritical','remind_days_maint','remind_days_cal',
              'remind_days_contract','public_base_url','popup_on_login','poll_minutes',
@@ -3134,6 +3240,84 @@ grant execute on function
   public.mit_save_user(uuid, jsonb), public.mit_delete_user(uuid, uuid),
   public.mit_save_settings(uuid, jsonb)
 to anon, authenticated;
+
+-- =====================================================================
+--  Chirayu Platform — "User" role with admin-controlled permissions
+--  for prefix "mit_"
+--   * roles: admin (full access) · technician (My Jobs) · user (data entry)
+--   * a user can do only what the admin ticked in users.perms
+--   * the server checks every permission; hiding buttons is only cosmetic
+--  Safe to re-run.
+-- =====================================================================
+
+alter table public.mit_users add column if not exists perms jsonb not null default '{}'::jsonb;
+alter table public.mit_users drop constraint if exists mit_users_role_check;
+alter table public.mit_users add constraint mit_users_role_check
+  check (role in ('admin','technician','user'));
+
+-- every permission an admin can tick for a user
+create or replace function public.mit__perm_keys()
+returns text[] language sql immutable as $$
+  select array['equip_view','equip_add','equip_edit','equip_delete','doc_add','doc_delete','qr_print',
+               'complaint_view','complaint_edit','complaint_close','complaint_delete',
+               'nabh_view','pm_add','cal_add','condemn_add','record_delete','checklist_edit','audit_view',
+               'tech_view','settings'];
+$$;
+
+create or replace function public.mit__clean_perms(p jsonb)
+returns jsonb language sql immutable set search_path = public as $$
+  select coalesce(jsonb_object_agg(k, true), '{}'::jsonb)
+    from unnest(public.mit__perm_keys()) k
+   where p is not null and jsonb_typeof(p) = 'object' and (p->>k) = 'true';
+$$;
+
+create or replace function public.mit__user_json(u public.mit_users)
+returns jsonb language sql immutable set search_path = public as $$
+  select jsonb_build_object('id',u.id,'role',u.role,'name',u.name,'post',u.post,
+                            'mobile',u.mobile,'username',u.username,'active',u.active,
+                            'created_at',u.created_at,
+                            'perms', case when u.role = 'user' then u.perms else '{}'::jsonb end);
+$$;
+
+-- admin can do everything; a user only what is ticked. p_perm may be 'a|b' (any of)
+create or replace function public.mit__can(u public.mit_users, p_perm text)
+returns boolean language sql stable set search_path = public as $$
+  select u.role = 'admin'
+      or (u.role = 'user' and exists (select 1 from unnest(string_to_array(p_perm, '|')) k
+                                       where (u.perms->>trim(k)) = 'true'));
+$$;
+
+-- p_role: null = any login · 'admin'/'technician'/'user' = exact role
+--         'hub' = admin or user · anything else = permission key(s)
+create or replace function public.mit__auth(p_token uuid, p_role text default null)
+returns public.mit_users
+language plpgsql security definer set search_path = public, extensions as $$
+declare u public.mit_users;
+begin
+  select usr.* into u
+    from public.mit_sessions s join public.mit_users usr on usr.id = s.user_id
+   where s.token = p_token and s.expires_at > now() and usr.active;
+  if not found then raise exception 'SESSION_EXPIRED'; end if;
+  if p_role is null then
+    null;
+  elsif p_role in ('admin','technician','user') then
+    if u.role <> p_role then raise exception 'FORBIDDEN'; end if;
+  elsif p_role = 'hub' then
+    if u.role not in ('admin','user') then raise exception 'FORBIDDEN'; end if;
+  elsif not public.mit__can(u, p_role) then
+    raise exception 'FORBIDDEN';
+  end if;
+  update public.mit_sessions set expires_at = now() + interval '12 hours' where token = p_token;
+  perform set_config('mit.user', u.name, true);
+  perform set_config('mit.role', u.role, true);
+  return u;
+end $$;
+
+revoke execute on function public.mit__perm_keys() from public, anon, authenticated;
+revoke execute on function public.mit__clean_perms(jsonb) from public, anon, authenticated;
+revoke execute on function public.mit__user_json(public.mit_users) from public, anon, authenticated;
+revoke execute on function public.mit__can(public.mit_users, text) from public, anon, authenticated;
+revoke execute on function public.mit__auth(uuid, text) from public, anon, authenticated;
 
 
 -- #####################################################################
@@ -3708,6 +3892,7 @@ begin
       'today',       (select count(*) from public.meq_complaints where opened_at > now() - interval '24 hours'),
       'admins',      (select count(*) from public.meq_users where role = 'admin' and active and not is_system),
       'technicians', (select count(*) from public.meq_users where role = 'technician' and active),
+      'users',       (select count(*) from public.meq_users where role = 'user' and active),
       'last_complaint', (select max(opened_at) from public.meq_complaints)),
     'it', jsonb_build_object(
       'equipment',   (select count(*) from public.mit_equipment),
@@ -3720,6 +3905,7 @@ begin
       'today',       (select count(*) from public.mit_complaints where opened_at > now() - interval '24 hours'),
       'admins',      (select count(*) from public.mit_users where role = 'admin' and active and not is_system),
       'technicians', (select count(*) from public.mit_users where role = 'technician' and active),
+      'users',       (select count(*) from public.mit_users where role = 'user' and active),
       'last_complaint', (select max(opened_at) from public.mit_complaints)),
     'aqr', jsonb_build_object(
       'assets',     (select count(*) from public.aqr_assets),

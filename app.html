@@ -174,17 +174,17 @@
               <i class="fa-solid fa-bell"></i>
               <span x-show="reminderCount > 0" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center ring-pulse" x-text="reminderCount"></span>
             </button>
-            <button @click="go(isAdmin ? 'admin' : 'tech')" class="btn hidden sm:inline-flex" :class="(route==='admin'||route==='tech') ? 'btn-primary' : 'btn-soft'">
-              <i class="fa-solid" :class="isAdmin ? 'fa-gauge-high' : 'fa-screwdriver-wrench'"></i><span x-text="isAdmin ? 'Admin Hub' : 'My Jobs'"></span>
+            <button @click="go(isHub ? 'admin' : 'tech')" class="btn hidden sm:inline-flex" :class="(route==='admin'||route==='tech') ? 'btn-primary' : 'btn-soft'">
+              <i class="fa-solid" :class="isHub ? 'fa-gauge-high' : 'fa-screwdriver-wrench'"></i><span x-text="isHub ? (isAdmin ? 'Admin Hub' : 'Workspace') : 'My Jobs'"></span>
             </button>
             <div class="relative" x-data="{open:false}" @click.outside="open=false">
-              <button @click="open=!open" class="w-9 h-9 rounded-full font-bold text-sm flex items-center justify-center transition hover:scale-105" :class="isAdmin ? 'bg-brand-100 text-brand-800' : 'bg-indigo-100 text-indigo-800'" x-text="initials(session?.user?.name)" aria-label="Account menu"></button>
+              <button @click="open=!open" class="w-9 h-9 rounded-full font-bold text-sm flex items-center justify-center transition hover:scale-105" :class="isHub ? 'bg-brand-100 text-brand-800' : 'bg-indigo-100 text-indigo-800'" x-text="initials(session?.user?.name)" aria-label="Account menu"></button>
               <div x-show="open" x-cloak x-transition.origin.top.right class="absolute right-0 mt-2 w-64 card p-2 z-50 shadow-xl">
                 <div class="px-3 py-2 border-b mb-1">
                   <div class="font-bold text-sm" x-text="session?.user?.name"></div>
-                  <div class="text-xs text-gray-500"><span class="pill" :class="isAdmin ? 'bg-brand-100 text-brand-800' : 'bg-indigo-100 text-indigo-800'" x-text="isMaster ? 'Master' : (isAdmin ? 'Admin' : 'Technician')"></span> <span class="font-mono ml-1" x-text="session?.user?.username"></span></div>
+                  <div class="text-xs text-gray-500"><span class="pill" :class="isHub ? 'bg-brand-100 text-brand-800' : 'bg-indigo-100 text-indigo-800'" x-text="isMaster ? 'Master' : roleLabel(session?.user?.role)"></span> <span class="font-mono ml-1" x-text="session?.user?.username"></span></div>
                 </div>
-                <button @click="open=false; go(isAdmin ? 'admin' : 'tech')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-50 text-sm"><i class="fa-solid w-5 text-gray-400" :class="isAdmin ? 'fa-gauge-high' : 'fa-screwdriver-wrench'"></i><span x-text="isAdmin ? 'Admin Hub' : 'My Jobs'"></span></button>
+                <button @click="open=false; go(isHub ? 'admin' : 'tech')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-50 text-sm"><i class="fa-solid w-5 text-gray-400" :class="isHub ? 'fa-gauge-high' : 'fa-screwdriver-wrench'"></i><span x-text="isHub ? (isAdmin ? 'Admin Hub' : 'Workspace') : 'My Jobs'"></span></button>
                 <button x-show="!isMaster" @click="open=false; openPinModal()" class="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-50 text-sm"><i class="fa-solid fa-key w-5 text-gray-400"></i>Change my PIN</button>
                 <a x-show="isMaster" href="/master" class="block w-full text-left px-3 py-2 rounded-lg hover:bg-amber-50 text-amber-800 text-sm font-semibold"><i class="fa-solid fa-crown w-5"></i>Master panel</a>
                 <a href="/" class="block w-full text-left px-3 py-2 rounded-lg hover:bg-gray-50 text-sm"><i class="fa-solid fa-grip w-5 text-gray-400"></i>All modules</a>
@@ -281,7 +281,7 @@
           <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
             <button class="btn btn-primary col-span-2" @click="startComplaintFor(record.id)"><i class="fa-solid fa-triangle-exclamation"></i>Report a Problem</button>
             <button class="btn btn-soft" @click="printEquipmentSheet(record, recordHistory)"><i class="fa-solid fa-print"></i>Print</button>
-            <template x-if="isAdmin"><button class="btn btn-soft" @click="openEditEquipment(record)"><i class="fa-solid fa-pen-to-square"></i>Edit</button></template>
+            <template x-if="can('equip_edit')"><button class="btn btn-soft" @click="openEditEquipment(record)"><i class="fa-solid fa-pen-to-square"></i>Edit</button></template>
           </div>
           <div>
             <h4 class="text-sm font-bold text-gray-800 mb-2"><i class="fa-solid fa-clock-rotate-left mr-2 text-brand-600"></i>Complaint History <span class="text-gray-400 font-normal" x-text="'(' + recordHistory.length + ')'"></span></h4>
@@ -431,16 +431,16 @@
 </section>
 
 <!-- ================================ ADMIN HUB ================================ -->
-<section x-show="route==='admin' && isAdmin" x-cloak class="space-y-5 fade-up">
+<section x-show="route==='admin' && isHub" x-cloak class="space-y-5 fade-up">
   <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
     <div>
-      <h2 class="text-xl sm:text-2xl font-extrabold">Admin Hub</h2>
+      <h2 class="text-xl sm:text-2xl font-extrabold" x-text="isAdmin ? 'Admin Hub' : 'Workspace'"></h2>
       <p class="text-xs sm:text-sm text-gray-500">Welcome, <strong x-text="session?.user?.name"></strong> · Last sync <span x-text="lastSync ? fmtTime(lastSync) : '—'"></span>
         <button @click="refresh()" class="ml-1 text-brand-700 hover:underline"><i class="fa-solid fa-rotate"></i> Refresh</button></p>
     </div>
     <div class="flex gap-2">
-      <button class="btn btn-soft" @click="openImport()"><i class="fa-solid fa-file-import text-emerald-600"></i>Import Excel</button>
-      <button class="btn btn-primary" @click="openAddEquipment()"><i class="fa-solid fa-plus"></i>Register Equipment</button>
+      <button class="btn btn-soft" x-show="can('equip_add')" @click="openImport()"><i class="fa-solid fa-file-import text-emerald-600"></i>Import Excel</button>
+      <button class="btn btn-primary" x-show="can('equip_add')" @click="openAddEquipment()"><i class="fa-solid fa-plus"></i>Register Equipment</button>
     </div>
   </div>
 
@@ -488,7 +488,7 @@
               <div :class="dateCls(e.next_calibration)">Cal <span x-text="fmtD(e.next_calibration)"></span></div>
             </div>
             <span class="pill" :class="statusClass(e.status)" x-text="e.status"></span>
-            <button class="btn btn-soft btn-icon btn-sm" @click="openEditEquipment(e)" title="Edit"><i class="fa-solid fa-pen"></i></button>
+            <button class="btn btn-soft btn-icon btn-sm" x-show="can('equip_edit')" @click="openEditEquipment(e)" title="Edit"><i class="fa-solid fa-pen"></i></button>
           </div>
         </template>
         <div x-show="dashList.length===0" class="text-center text-gray-400 py-6 text-sm">No equipment in this category.</div>
@@ -532,12 +532,12 @@
           <div class="border rounded-xl p-3 bg-white lift">
             <div class="text-sm font-semibold"><i class="fa-solid fa-user-gear mr-1 text-indigo-600"></i>Technicians</div>
             <p class="text-xs text-gray-500 mt-1">Team list with workload</p>
-            <button class="btn btn-soft btn-sm w-full mt-2" @click="printUsers('technician')">Print</button>
+            <button class="btn btn-soft btn-sm w-full mt-2" x-show="can('tech_view')" @click="printUsers('technician')">Print</button>
           </div>
           <div class="border rounded-xl p-3 bg-white lift">
             <div class="text-sm font-semibold"><i class="fa-solid fa-qrcode mr-1 text-sky-600"></i>QR Labels</div>
             <p class="text-xs text-gray-500 mt-1">Select and print sticker labels</p>
-            <button class="btn btn-soft btn-sm w-full mt-2" @click="setAdminTab('qr')">Open QR Labels</button>
+            <button class="btn btn-soft btn-sm w-full mt-2" x-show="can('qr_print')" @click="setAdminTab('qr')">Open QR Labels</button>
           </div>
         </div>
       </div>
@@ -565,12 +565,12 @@
       </div>
       <select x-model="eqDept" class="inp sm:w-auto"><option value="">All departments</option><template x-for="d in usedDepartments" :key="d"><option :value="d" x-text="d"></option></template></select>
       <select x-model="eqStatus" class="inp sm:w-auto"><option value="">All status</option><template x-for="s in STATUSES" :key="s"><option :value="s" x-text="s"></option></template></select>
-      <button class="btn btn-soft" @click="scanTarget='edit'; openScanner()" title="Scan a QR / barcode and edit that equipment"><i class="fa-solid fa-qrcode text-sky-600"></i>Scan &amp; Edit</button>
+      <button class="btn btn-soft" x-show="can('equip_edit')" @click="scanTarget='edit'; openScanner()" title="Scan a QR / barcode and edit that equipment"><i class="fa-solid fa-qrcode text-sky-600"></i>Scan &amp; Edit</button>
       <button class="btn btn-soft" @click="printEquipmentList(filteredEquipment, 'Equipment Inventory' + (eqDept ? ' – ' + eqDept : ''))"><i class="fa-solid fa-print"></i>Print</button>
       <button class="btn btn-soft" @click="exportEquipmentExcel()"><i class="fa-solid fa-file-excel text-emerald-600"></i>Excel</button>
-      <button class="btn btn-soft" @click="openImport()"><i class="fa-solid fa-file-import text-emerald-600"></i>Import Excel</button>
-      <button class="btn btn-soft" @click="openBulk()"><i class="fa-solid fa-folder-plus text-brand-600"></i>Bulk Upload Docs</button>
-      <button class="btn btn-danger col-span-2 sm:col-span-1" :disabled="selectedIds.length===0" @click="deleteEquipment([...selectedIds])"><i class="fa-solid fa-trash-can"></i>Delete (<span x-text="selectedIds.length"></span>)</button>
+      <button class="btn btn-soft" x-show="can('equip_add')" @click="openImport()"><i class="fa-solid fa-file-import text-emerald-600"></i>Import Excel</button>
+      <button class="btn btn-soft" x-show="can('doc_add')" @click="openBulk()"><i class="fa-solid fa-folder-plus text-brand-600"></i>Bulk Upload Docs</button>
+      <button class="btn btn-danger col-span-2 sm:col-span-1" :disabled="selectedIds.length===0" x-show="can('equip_delete')" @click="deleteEquipment([...selectedIds])"><i class="fa-solid fa-trash-can"></i>Delete (<span x-text="selectedIds.length"></span>)</button>
     </div>
     <!-- desktop table -->
     <div class="hidden md:block overflow-x-auto max-h-[600px] overflow-y-auto">
@@ -593,8 +593,8 @@
               <td class="text-right whitespace-nowrap">
                 <button class="btn btn-soft btn-sm" @click="openEquipHistory(e)" title="Complaint history"><i class="fa-solid fa-clock-rotate-left"></i><span x-text="complaintCountFor(e.id)"></span></button>
                 <button class="btn btn-soft btn-sm btn-icon" @click="openQRPreview(e)" title="QR code"><i class="fa-solid fa-qrcode"></i></button>
-                <button class="btn btn-soft btn-sm btn-icon" @click="openEditEquipment(e)" title="Edit"><i class="fa-solid fa-pen"></i></button>
-                <button class="btn btn-danger btn-sm btn-icon" @click="deleteEquipment([e.id])" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
+                <button class="btn btn-soft btn-sm btn-icon" x-show="can('equip_edit')" @click="openEditEquipment(e)" title="Edit"><i class="fa-solid fa-pen"></i></button>
+                <button class="btn btn-danger btn-sm btn-icon" x-show="can('equip_delete')" @click="deleteEquipment([e.id])" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
               </td>
             </tr>
           </template>
@@ -617,8 +617,8 @@
               <button class="btn btn-soft btn-sm flex-1" @click="viewPublic(e.id)"><i class="fa-solid fa-eye"></i>View</button>
               <button class="btn btn-soft btn-sm" @click="openEquipHistory(e)"><i class="fa-solid fa-clock-rotate-left"></i><span x-text="complaintCountFor(e.id)"></span></button>
               <button class="btn btn-soft btn-sm btn-icon" @click="openQRPreview(e)"><i class="fa-solid fa-qrcode"></i></button>
-              <button class="btn btn-soft btn-sm btn-icon" @click="openEditEquipment(e)"><i class="fa-solid fa-pen"></i></button>
-              <button class="btn btn-danger btn-sm btn-icon" @click="deleteEquipment([e.id])"><i class="fa-solid fa-trash-can"></i></button>
+              <button class="btn btn-soft btn-sm btn-icon" x-show="can('equip_edit')" @click="openEditEquipment(e)"><i class="fa-solid fa-pen"></i></button>
+              <button class="btn btn-danger btn-sm btn-icon" x-show="can('equip_delete')" @click="deleteEquipment([e.id])"><i class="fa-solid fa-trash-can"></i></button>
             </div>
           </div>
         </div>
@@ -663,17 +663,17 @@
               <td class="text-xs"><div x-text="c.reporter_name || '—'"></div><a class="font-mono text-brand-700 hover:underline" :href="'tel:' + c.reporter_mobile" x-text="c.reporter_mobile"></a></td>
               <td class="text-xs max-w-[220px]"><div x-text="c.message"></div><button x-show="c.has_photo" type="button" class="mt-1 text-[11px] text-orange-700 hover:underline" @click="viewComplaintPhoto(c)"><i class="fa-solid fa-camera mr-1"></i>View photo</button><div x-show="c.resolution_notes" class="mt-1 text-[11px] text-emerald-800 bg-emerald-50 rounded px-1.5 py-0.5"><i class="fa-solid fa-wrench mr-1"></i><span x-text="c.resolution_notes"></span></div><div x-show="c.parts_cost" class="mt-1 text-[11px] text-slate-600"><i class="fa-solid fa-gears mr-1"></i><span x-text="(c.parts||[]).length + ' part(s) · ' + rupee(c.parts_cost)"></span></div><div x-show="c.escalated_at" class="mt-1 text-[11px] text-rose-700"><i class="fa-solid fa-arrow-up-right-dots mr-1"></i><span x-text="'Escalated ' + fmtDT(c.escalated_at)"></span></div></td>
               <td class="text-xs min-w-[160px]">
-                <select class="inp !py-1 !text-xs" @change="updateComplaint(c, { assigned_to: $event.target.value })"><option value="">— Unassigned —</option><template x-for="t in technicians" :key="t.id"><option :value="t.id" :selected="t.id===c.assigned_to" x-text="t.name"></option></template></select>
+                <select class="inp !py-1 !text-xs" :disabled="!can('complaint_edit')" @change="updateComplaint(c, { assigned_to: $event.target.value })"><option value="">— Unassigned —</option><template x-for="t in technicians" :key="t.id"><option :value="t.id" :selected="t.id===c.assigned_to" x-text="t.name"></option></template></select>
                 <div x-show="c.assigned_mobile" class="text-[11px] text-gray-500 mt-1"><a :href="'tel:' + c.assigned_mobile" class="hover:underline"><i class="fa-solid fa-phone mr-1"></i><span x-text="c.assigned_mobile"></span></a></div>
               </td>
-              <td class="text-xs min-w-[120px]"><input type="number" min="1" step="1" class="inp !py-1 !text-xs w-20" :value="c.tat_hours" @change="updateComplaint(c, { tat_hours: $event.target.value })" aria-label="TAT hours"><div class="mt-1 text-[11px]" :class="tatInfo(c).cls" x-text="tatInfo(c).label"></div></td>
+              <td class="text-xs min-w-[120px]"><input type="number" min="1" step="1" class="inp !py-1 !text-xs w-20" :value="c.tat_hours" :disabled="!can('complaint_edit')" @change="updateComplaint(c, { tat_hours: $event.target.value })" aria-label="TAT hours"><div class="mt-1 text-[11px]" :class="tatInfo(c).cls" x-text="tatInfo(c).label"></div></td>
               <td><span class="pill" :class="cStatusClass(c.status)" x-text="c.status"></span></td>
               <td class="text-right whitespace-nowrap">
-                <button class="btn btn-sm !bg-rose-600 !text-white" x-show="escLevel(c)===2 && !c.escalated_at" @click="openWA(c, 'esc')" title="Escalate"><i class="fa-solid fa-arrow-up-right-dots"></i>Escalate</button>
-                <button class="btn btn-ok btn-sm" x-show="c.status!=='Closed'" @click="openClose(c)"><i class="fa-solid fa-check"></i>Close</button>
+                <button class="btn btn-sm !bg-rose-600 !text-white" x-show="escLevel(c)===2 && !c.escalated_at && can('complaint_edit')" @click="openWA(c, 'esc')" title="Escalate"><i class="fa-solid fa-arrow-up-right-dots"></i>Escalate</button>
+                <button class="btn btn-ok btn-sm" x-show="c.status!=='Closed' && can('complaint_close')" @click="openClose(c)"><i class="fa-solid fa-check"></i>Close</button>
                 <button class="btn btn-soft btn-sm btn-icon" @click="openWA(c)" title="Send on WhatsApp"><i class="fa-brands fa-whatsapp text-emerald-600"></i></button>
-                <button class="btn btn-soft btn-sm btn-icon" @click="openComplaintEdit(c)" title="Edit"><i class="fa-solid fa-pen"></i></button>
-                <button class="btn btn-danger btn-sm btn-icon" @click="deleteComplaint(c)" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
+                <button class="btn btn-soft btn-sm btn-icon" x-show="can('complaint_edit')" @click="openComplaintEdit(c)" title="Edit"><i class="fa-solid fa-pen"></i></button>
+                <button class="btn btn-danger btn-sm btn-icon" x-show="can('complaint_delete')" @click="deleteComplaint(c)" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
               </td>
             </tr>
           </template>
@@ -693,15 +693,15 @@
             <span :class="tatInfo(c).cls"><i class="fa-solid fa-stopwatch mr-1"></i><span x-text="tatInfo(c).label"></span></span>
           </div>
           <div class="grid grid-cols-[1fr_auto] gap-2 mt-2">
-            <select class="inp !py-1.5 !text-xs" @change="updateComplaint(c, { assigned_to: $event.target.value })"><option value="">— Assign technician —</option><template x-for="t in technicians" :key="t.id"><option :value="t.id" :selected="t.id===c.assigned_to" x-text="t.name"></option></template></select>
-            <div class="flex items-center gap-1"><input type="number" min="1" class="inp !py-1.5 !text-xs w-16" :value="c.tat_hours" @change="updateComplaint(c, { tat_hours: $event.target.value })" aria-label="TAT hours"><span class="text-[11px] text-gray-500">h</span></div>
+            <select class="inp !py-1.5 !text-xs" :disabled="!can('complaint_edit')" @change="updateComplaint(c, { assigned_to: $event.target.value })"><option value="">— Assign technician —</option><template x-for="t in technicians" :key="t.id"><option :value="t.id" :selected="t.id===c.assigned_to" x-text="t.name"></option></template></select>
+            <div class="flex items-center gap-1"><input type="number" min="1" class="inp !py-1.5 !text-xs w-16" :value="c.tat_hours" :disabled="!can('complaint_edit')" @change="updateComplaint(c, { tat_hours: $event.target.value })" aria-label="TAT hours"><span class="text-[11px] text-gray-500">h</span></div>
           </div>
           <div class="flex gap-2 mt-2">
-            <button class="btn btn-sm flex-1 !bg-rose-600 !text-white" x-show="escLevel(c)===2 && !c.escalated_at" @click="openWA(c, 'esc')"><i class="fa-solid fa-arrow-up-right-dots"></i>Escalate</button>
-            <button class="btn btn-ok btn-sm flex-1" x-show="c.status!=='Closed'" @click="openClose(c)"><i class="fa-solid fa-check"></i>Close</button>
+            <button class="btn btn-sm flex-1 !bg-rose-600 !text-white" x-show="escLevel(c)===2 && !c.escalated_at && can('complaint_edit')" @click="openWA(c, 'esc')"><i class="fa-solid fa-arrow-up-right-dots"></i>Escalate</button>
+            <button class="btn btn-ok btn-sm flex-1" x-show="c.status!=='Closed' && can('complaint_close')" @click="openClose(c)"><i class="fa-solid fa-check"></i>Close</button>
             <button class="btn btn-soft btn-sm btn-icon" @click="openWA(c)" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp text-emerald-600"></i></button>
-            <button class="btn btn-soft btn-sm flex-1" @click="openComplaintEdit(c)"><i class="fa-solid fa-pen"></i>Edit</button>
-            <button class="btn btn-danger btn-sm btn-icon" @click="deleteComplaint(c)"><i class="fa-solid fa-trash-can"></i></button>
+            <button class="btn btn-soft btn-sm flex-1" x-show="can('complaint_edit')" @click="openComplaintEdit(c)"><i class="fa-solid fa-pen"></i>Edit</button>
+            <button class="btn btn-danger btn-sm btn-icon" x-show="can('complaint_delete')" @click="deleteComplaint(c)"><i class="fa-solid fa-trash-can"></i></button>
           </div>
         </div>
       </template>
@@ -741,7 +741,7 @@
               <td class="text-xs"><div x-text="c.assigned_name || '—'"></div><div class="text-[11px] text-gray-500" x-text="c.closed_by ? 'Closed by ' + c.closed_by : ''"></div></td>
               <td class="text-xs" x-text="fmtDT(c.closed_at)"></td>
               <td class="text-xs" :class="tatInfo(c).cls" x-text="tatInfo(c).label"></td>
-              <td class="text-right"><button class="btn btn-soft btn-sm btn-icon" @click="openComplaintEdit(c)" title="Edit / Reopen"><i class="fa-solid fa-pen"></i></button></td>
+              <td class="text-right"><button class="btn btn-soft btn-sm btn-icon" x-show="can('complaint_edit')" @click="openComplaintEdit(c)" title="Edit / Reopen"><i class="fa-solid fa-pen"></i></button></td>
             </tr>
           </template>
         </tbody>
@@ -750,7 +750,7 @@
     <div class="lg:hidden divide-y">
       <template x-for="c in historyList" :key="'mh'+c.id">
         <div class="p-3.5">
-          <div class="flex items-center justify-between"><span class="font-mono font-bold text-xs" x-text="c.code"></span><button class="btn btn-soft btn-sm btn-icon" @click="openComplaintEdit(c)"><i class="fa-solid fa-pen"></i></button></div>
+          <div class="flex items-center justify-between"><span class="font-mono font-bold text-xs" x-text="c.code"></span><button class="btn btn-soft btn-sm btn-icon" x-show="can('complaint_edit')" @click="openComplaintEdit(c)"><i class="fa-solid fa-pen"></i></button></div>
           <div class="text-sm"><span class="font-mono text-brand-700 text-xs font-bold" x-text="'#' + c.equipment_id"></span> <strong x-text="c.equipment_name"></strong></div>
           <p class="text-xs text-gray-700 mt-1" x-text="c.message"></p>
           <p class="text-xs text-emerald-800 bg-emerald-50 rounded px-2 py-1 mt-1"><i class="fa-solid fa-wrench mr-1"></i><span x-text="c.resolution_notes"></span></p>
@@ -766,7 +766,7 @@
   <!-- ---------------- NABH & PM ---------------- -->
   <div x-show="adminTab==='nabh'" class="space-y-4 fade-up">
     <div class="card p-1.5 flex gap-1 overflow-x-auto no-scrollbar">
-      <template x-for="t in NABH_TABS" :key="t[0]">
+      <template x-for="t in nabhTabs" :key="t[0]">
         <button class="tab shrink-0" :class="nabhTab===t[0] && 'active'" @click="setNabhTab(t[0])"><i class="fa-solid" :class="t[2]"></i><span x-text="t[1]"></span></button>
       </template>
       <span x-show="nabhLoading" class="ml-auto self-center text-xs text-gray-400 px-2"><i class="fa-solid fa-spinner fa-spin"></i></span>
@@ -787,7 +787,7 @@
             <div class="px-4 py-2 flex items-center gap-3 text-sm">
               <span class="font-mono text-xs font-bold text-brand-700" x-text="e.id"></span><span class="flex-1 min-w-0 truncate"><strong x-text="e.name"></strong> <span class="text-gray-500 text-xs" x-text="e.department"></span></span>
               <span class="text-xs" :class="dateCls(e.next_maint)" x-text="fmtD(e.next_maint)"></span>
-              <button class="btn btn-primary btn-sm" @click="openPM(e)"><i class="fa-solid fa-clipboard-check"></i>Do PM</button>
+              <button class="btn btn-primary btn-sm" x-show="can('pm_add')" @click="openPM(e)"><i class="fa-solid fa-clipboard-check"></i>Do PM</button>
             </div>
           </template>
         </div>
@@ -797,7 +797,7 @@
           <div class="relative col-span-2 sm:flex-1 sm:min-w-[200px]"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i><input type="text" x-model="pmSearch" placeholder="Search equipment, department, technician…" class="inp pl-8"></div>
           <button class="btn btn-soft" @click="printPMRegister()"><i class="fa-solid fa-print"></i>Register</button>
           <button class="btn btn-soft" @click="exportPMExcel()"><i class="fa-solid fa-file-excel text-emerald-600"></i>Excel</button>
-          <button class="btn btn-primary col-span-2 sm:col-span-1" @click="openPM()"><i class="fa-solid fa-plus"></i>Do PM</button>
+          <button class="btn btn-primary col-span-2 sm:col-span-1" x-show="can('pm_add')" @click="openPM()"><i class="fa-solid fa-plus"></i>Do PM</button>
         </div>
         <div class="overflow-x-auto max-h-[560px] overflow-y-auto">
           <table class="tbl">
@@ -811,7 +811,7 @@
                   <td><span class="pill" :class="overallClass(r.overall)" x-text="r.overall"></span><div class="text-[11px] text-gray-500 mt-0.5" x-text="r.item_count + ' items' + (r.fail_count ? ' · ' + r.fail_count + ' failed' : '')"></div></td>
                   <td class="text-xs hidden sm:table-cell" :class="dateCls(r.next_due)" x-text="fmtD(r.next_due)"></td>
                   <td class="text-right whitespace-nowrap"><button class="btn btn-soft btn-sm" @click="printPM(r.id)"><i class="fa-solid fa-print"></i><span class="hidden sm:inline">Signed report</span></button>
-                    <button class="btn btn-danger btn-sm btn-icon" @click="deletePM(r)" title="Delete"><i class="fa-solid fa-trash-can"></i></button></td>
+                    <button class="btn btn-danger btn-sm btn-icon" x-show="can('record_delete')" @click="deletePM(r)" title="Delete"><i class="fa-solid fa-trash-can"></i></button></td>
                 </tr>
               </template>
             </tbody>
@@ -836,7 +836,7 @@
             <div class="px-4 py-2 flex items-center gap-3 text-sm">
               <span class="font-mono text-xs font-bold text-brand-700" x-text="e.id"></span><span class="flex-1 min-w-0 truncate"><strong x-text="e.name"></strong> <span class="text-gray-500 text-xs" x-text="e.department"></span></span>
               <span class="text-xs" :class="dateCls(e.next_calibration)" x-text="fmtD(e.next_calibration)"></span>
-              <button class="btn btn-primary btn-sm" @click="openCal(e)"><i class="fa-solid fa-plus"></i>Add</button>
+              <button class="btn btn-primary btn-sm" x-show="can('cal_add')" @click="openCal(e)"><i class="fa-solid fa-plus"></i>Add</button>
             </div>
           </template>
         </div>
@@ -846,7 +846,7 @@
           <div class="relative col-span-2 sm:flex-1 sm:min-w-[200px]"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i><input type="text" x-model="calSearch" placeholder="Search equipment, agency, certificate no…" class="inp pl-8"></div>
           <button class="btn btn-soft" @click="printCalRegister()"><i class="fa-solid fa-print"></i>Register</button>
           <button class="btn btn-soft" @click="exportCalExcel()"><i class="fa-solid fa-file-excel text-emerald-600"></i>Excel</button>
-          <button class="btn btn-primary col-span-2 sm:col-span-1" @click="openCal()"><i class="fa-solid fa-plus"></i>Add Calibration</button>
+          <button class="btn btn-primary col-span-2 sm:col-span-1" x-show="can('cal_add')" @click="openCal()"><i class="fa-solid fa-plus"></i>Add Calibration</button>
         </div>
         <div class="overflow-x-auto max-h-[560px] overflow-y-auto">
           <table class="tbl">
@@ -860,7 +860,7 @@
                   <td><span class="pill" :class="c.result==='Fail' ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-800'" x-text="c.result"></span></td>
                   <td class="text-xs hidden sm:table-cell" :class="dateCls(c.next_due)" x-text="fmtD(c.next_due)"></td>
                   <td class="text-right whitespace-nowrap"><button class="btn btn-soft btn-sm" @click="viewCalCert(c)" :disabled="!c.doc_id"><i class="fa-solid fa-file-shield"></i><span class="hidden sm:inline">View</span></button>
-                    <button class="btn btn-danger btn-sm btn-icon" @click="deleteCal(c)" title="Delete"><i class="fa-solid fa-trash-can"></i></button></td>
+                    <button class="btn btn-danger btn-sm btn-icon" x-show="can('record_delete')" @click="deleteCal(c)" title="Delete"><i class="fa-solid fa-trash-can"></i></button></td>
                 </tr>
               </template>
             </tbody>
@@ -874,7 +874,7 @@
     <div x-show="nabhTab==='condemn'" class="space-y-4">
       <div class="card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div><h3 class="font-extrabold">Condemnation workflow</h3><p class="text-xs text-gray-500">1. Propose with reason → 2. Committee members approve / reject → 3. Approved equipment is marked <b>Condemned</b> and goes to the register.</p></div>
-        <div class="flex gap-2"><button class="btn btn-soft" @click="printCondemnedRegister()"><i class="fa-solid fa-print"></i>Condemned register</button><button class="btn btn-primary" @click="openCondemn()"><i class="fa-solid fa-plus"></i>Propose</button></div>
+        <div class="flex gap-2"><button class="btn btn-soft" @click="printCondemnedRegister()"><i class="fa-solid fa-print"></i>Condemned register</button><button class="btn btn-primary" x-show="can('condemn_add')" @click="openCondemn()"><i class="fa-solid fa-plus"></i>Propose</button></div>
       </div>
       <div class="grid md:grid-cols-2 gap-3">
         <template x-for="r in nabh.condemnations || []" :key="r.id">
@@ -888,7 +888,7 @@
             <div class="flex gap-2 mt-3">
               <button class="btn btn-soft btn-sm flex-1" @click="openCondemn(r)"><i class="fa-solid fa-pen"></i>Open</button>
               <button class="btn btn-soft btn-sm flex-1" @click="printCondemnForm(r)"><i class="fa-solid fa-print"></i>Form</button>
-              <button class="btn btn-danger btn-sm btn-icon" @click="deleteCondemn(r)" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
+              <button class="btn btn-danger btn-sm btn-icon" x-show="can('record_delete')" @click="deleteCondemn(r)" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
             </div>
           </div>
         </template>
@@ -946,7 +946,7 @@
         <textarea x-model="tplText" rows="12" class="inp font-mono text-xs leading-6"></textarea>
         <div class="flex flex-wrap items-center gap-2 justify-between">
           <span class="text-xs text-gray-500" x-text="tplItems.length + ' check point(s)'"></span>
-          <div class="flex gap-2"><button type="button" class="btn btn-soft" @click="resetTpl()"><i class="fa-solid fa-rotate-left"></i>Standard list</button><button type="button" class="btn btn-primary" @click="saveTpl()"><i class="fa-solid fa-floppy-disk"></i>Save checklist</button></div>
+          <div class="flex gap-2"><button type="button" class="btn btn-soft" x-show="can('checklist_edit')" @click="resetTpl()"><i class="fa-solid fa-rotate-left"></i>Standard list</button><button type="button" class="btn btn-primary" x-show="can('checklist_edit')" @click="saveTpl()"><i class="fa-solid fa-floppy-disk"></i>Save checklist</button></div>
         </div>
       </div>
     </div>
@@ -988,8 +988,8 @@
           <p class="text-xs text-gray-500">Technicians log in with their <strong>mobile number</strong> + PIN, see assigned jobs and update work notes.</p></div>
       </div>
       <div class="flex gap-2">
-        <button class="btn btn-soft" @click="printUsers('technician')"><i class="fa-solid fa-print"></i>Print</button>
-        <button class="btn btn-primary" @click="openUserModal(null, 'technician')"><i class="fa-solid fa-user-plus"></i>Add Technician</button>
+        <button class="btn btn-soft" x-show="can('tech_view')" @click="printUsers('technician')"><i class="fa-solid fa-print"></i>Print</button>
+        <button class="btn btn-primary" x-show="isAdmin" @click="openUserModal(null, 'technician')"><i class="fa-solid fa-user-plus"></i>Add Technician</button>
       </div>
     </div>
     <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 stagger">
@@ -1011,8 +1011,8 @@
           </div>
           <div class="flex gap-2 mt-3">
             <button class="btn btn-soft btn-sm flex-1" @click="cTech = t.id; cFilter='all'; setAdminTab('complaints')"><i class="fa-solid fa-list-check"></i>View Jobs</button>
-            <button class="btn btn-soft btn-sm btn-icon" @click="openUserModal(t)" title="Edit / reset PIN"><i class="fa-solid fa-pen"></i></button>
-            <button class="btn btn-danger btn-sm btn-icon" @click="deleteUser(t)" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
+            <button class="btn btn-soft btn-sm btn-icon" x-show="isAdmin" @click="openUserModal(t)" title="Edit / reset PIN"><i class="fa-solid fa-pen"></i></button>
+            <button class="btn btn-danger btn-sm btn-icon" x-show="isAdmin" @click="deleteUser(t)" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
           </div>
         </div>
       </template>
@@ -1059,16 +1059,57 @@
       <h3 class="font-bold mb-3"><i class="fa-solid fa-key mr-2 text-brand-600"></i>Role Permissions</h3>
       <div class="overflow-x-auto">
         <table class="tbl">
-          <thead><tr><th>Permission</th><th class="text-center">Admin</th><th class="text-center">Technician</th><th class="text-center">Public</th></tr></thead>
+          <thead><tr><th>Permission</th><th class="text-center">Admin</th><th class="text-center">User</th><th class="text-center">Technician</th><th class="text-center">Public</th></tr></thead>
           <tbody>
             <template x-for="p in PERMISSIONS" :key="p[0]">
               <tr><td x-text="p[0]"></td>
-                <template x-for="i in [1,2,3]" :key="i"><td class="text-center"><i class="fa-solid" :class="p[i] ? 'fa-circle-check text-emerald-600' : 'fa-circle-xmark text-gray-300'"></i></td></template></tr>
+                <template x-for="i in [1,4,2,3]" :key="i"><td class="text-center"><i class="fa-solid" :title="p[i]===2 ? 'Only if the admin ticks it' : ''" :class="p[i]===2 ? 'fa-sliders text-amber-600' : p[i] ? 'fa-circle-check text-emerald-600' : 'fa-circle-xmark text-gray-300'"></i></td></template></tr>
             </template>
           </tbody>
         </table>
       </div>
     </div>
+  </div>
+
+  <!-- ---------------- USERS (data entry, custom permissions) ---------------- -->
+  <div x-show="adminTab==='users'" class="space-y-4 fade-up">
+    <div class="card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+      <div class="flex items-center gap-3">
+        <span class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg"><i class="fa-solid fa-users"></i></span>
+        <div><h3 class="font-extrabold">Users <span class="text-gray-400 font-normal text-sm" x-text="'(' + allDataUsers.length + ')'"></span></h3>
+          <p class="text-xs text-gray-500">Data-entry staff. Log in with <strong>username</strong> + PIN and can do <strong>only what you tick</strong> — e.g. add equipment but never delete or open settings.</p></div>
+      </div>
+      <div class="flex gap-2">
+        <button class="btn btn-soft" @click="printUsers('user')"><i class="fa-solid fa-print"></i>Print</button>
+        <button class="btn btn-primary" @click="openUserModal(null, 'user')"><i class="fa-solid fa-user-plus"></i>Add User</button>
+      </div>
+    </div>
+    <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 stagger">
+      <template x-for="u in allDataUsers" :key="u.id">
+        <div class="card lift p-4 flex flex-col" :class="!u.active && 'opacity-60'">
+          <div class="flex items-start gap-3">
+            <div class="w-12 h-12 rounded-full bg-gradient-to-br from-amber-500 to-orange-500 text-white font-bold flex items-center justify-center shrink-0" x-text="initials(u.name)"></div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap"><h4 class="font-bold truncate" x-text="u.name"></h4><span class="pill" :class="u.active ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-600'" x-text="u.active ? 'Active' : 'Disabled'"></span></div>
+              <div class="text-xs text-gray-500" x-text="u.post || 'User'"></div>
+              <div class="text-xs mt-1"><i class="fa-solid fa-id-badge mr-1 text-gray-400"></i>Login ID: <span class="font-mono font-bold" x-text="u.username"></span></div>
+            </div>
+          </div>
+          <div class="mt-3 flex-1">
+            <div class="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5"><i class="fa-solid fa-key mr-1"></i><span x-text="permList(u).length + ' permission(s)'"></span></div>
+            <div class="flex flex-wrap gap-1">
+              <template x-for="k in permList(u)" :key="k"><span class="pill !text-[10.5px] !py-0.5" :class="/delete/.test(k) ? 'bg-red-50 text-red-700' : /settings/.test(k) ? 'bg-purple-50 text-purple-700' : 'bg-amber-50 text-amber-800'" x-text="permLabels[k]"></span></template>
+              <span x-show="!permList(u).length" class="text-xs text-gray-400">No permission — can only log in</span>
+            </div>
+          </div>
+          <div class="flex gap-2 mt-4">
+            <button class="btn btn-soft btn-sm flex-1" @click="openUserModal(u)"><i class="fa-solid fa-user-lock"></i>Permissions / Reset PIN</button>
+            <button class="btn btn-danger btn-sm btn-icon" @click="deleteUser(u)" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
+          </div>
+        </div>
+      </template>
+    </div>
+    <div x-show="allDataUsers.length===0" class="card p-10 text-center text-gray-400"><i class="fa-solid fa-users text-3xl mb-2 block"></i>No users yet. Add a user for data entry and tick exactly what they are allowed to do.</div>
   </div>
 
   <!-- ---------------- QR LABELS ---------------- -->
@@ -1253,8 +1294,8 @@
         </div>
         <div class="grid sm:grid-cols-3 gap-3">
           <button type="button" class="card lift p-4 text-left" @click="openPinModal()"><span class="lift-icon inline-flex w-9 h-9 rounded-lg bg-brand-50 text-brand-700 items-center justify-center"><i class="fa-solid fa-key"></i></span><div class="font-semibold mt-2">Change my PIN</div><div class="text-xs text-gray-500">Change the default PIN right away</div></button>
-          <button type="button" class="card lift p-4 text-left" @click="setAdminTab('admins')"><span class="lift-icon inline-flex w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 items-center justify-center"><i class="fa-solid fa-user-shield"></i></span><div class="font-semibold mt-2">Manage Admins</div><div class="text-xs text-gray-500" x-text="activeAdmins + ' active admins'"></div></button>
-          <button type="button" class="card lift p-4 text-left" @click="setAdminTab('technicians')"><span class="lift-icon inline-flex w-9 h-9 rounded-lg bg-indigo-50 text-indigo-700 items-center justify-center"><i class="fa-solid fa-user-gear"></i></span><div class="font-semibold mt-2">Manage Technicians</div><div class="text-xs text-gray-500" x-text="technicians.length + ' active technicians'"></div></button>
+          <button type="button" class="card lift p-4 text-left" x-show="isAdmin" @click="setAdminTab('admins')"><span class="lift-icon inline-flex w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 items-center justify-center"><i class="fa-solid fa-user-shield"></i></span><div class="font-semibold mt-2">Manage Admins</div><div class="text-xs text-gray-500" x-text="activeAdmins + ' active admins'"></div></button>
+          <button type="button" class="card lift p-4 text-left" x-show="isAdmin" @click="setAdminTab('technicians')"><span class="lift-icon inline-flex w-9 h-9 rounded-lg bg-indigo-50 text-indigo-700 items-center justify-center"><i class="fa-solid fa-user-gear"></i></span><div class="font-semibold mt-2">Manage Technicians</div><div class="text-xs text-gray-500" x-text="technicians.length + ' active technicians'"></div></button>
         </div>
       </div>
 
@@ -1289,7 +1330,7 @@
 </section>
 
 <!-- ============================== TECHNICIAN VIEW ============================== -->
-<section x-show="route==='tech' && session && !isAdmin" x-cloak class="space-y-5 fade-up">
+<section x-show="route==='tech' && session && !isHub" x-cloak class="space-y-5 fade-up">
   <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-600 to-sky-600 text-white p-5 sm:p-6 shadow-lg">
     <div class="absolute inset-0 hero-grid"></div>
     <div class="relative flex flex-wrap items-center justify-between gap-3">
@@ -1316,7 +1357,7 @@
   <div x-show="techTab==='pm'" class="space-y-4 fade-up">
     <div class="card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div><h3 class="font-extrabold"><i class="fa-solid fa-clipboard-check text-indigo-600 mr-1"></i>Do a PM</h3><p class="text-xs text-gray-500">Scan the equipment QR or type its ID, tick the checklist, sign and save. A signed report is created automatically.</p></div>
-      <button class="btn btn-primary" @click="openPM()"><i class="fa-solid fa-plus"></i>Start PM</button>
+      <button class="btn btn-primary" x-show="can('pm_add')" @click="openPM()"><i class="fa-solid fa-plus"></i>Start PM</button>
     </div>
     <div class="card overflow-hidden">
       <div class="px-4 py-3 border-b font-bold text-sm flex items-center justify-between"><span>My PM records</span><span class="text-xs text-gray-500" x-text="techPM.length + ' record(s)'"></span></div>
@@ -1404,9 +1445,9 @@
     <button class="bn-item" :class="route==='complaint' && 'active'" @click="go('complaint')"><i class="fa-solid fa-headset"></i>Complaint</button>
     <button class="bn-item" @click="openScanner()" aria-label="Scan QR"><span class="bn-scan"><i class="fa-solid fa-qrcode"></i></span><span class="mt-0.5">Scan</span></button>
     <button class="bn-item" :class="route==='track' && 'active'" @click="go('track')"><i class="fa-solid fa-clock-rotate-left"></i>Track</button>
-    <button class="bn-item relative" :class="(route==='admin' || route==='tech') && 'active'" @click="session ? go(isAdmin ? 'admin' : 'tech') : openLogin()">
-      <i class="fa-solid" :class="session ? (isAdmin ? 'fa-gauge-high' : 'fa-screwdriver-wrench') : 'fa-user-lock'"></i>
-      <span x-text="session ? (isAdmin ? 'Admin' : 'My Jobs') : 'Staff'"></span>
+    <button class="bn-item relative" :class="(route==='admin' || route==='tech') && 'active'" @click="session ? go(isHub ? 'admin' : 'tech') : openLogin()">
+      <i class="fa-solid" :class="session ? (isHub ? 'fa-gauge-high' : 'fa-screwdriver-wrench') : 'fa-user-lock'"></i>
+      <span x-text="session ? (isHub ? (isAdmin ? 'Admin' : 'Workspace') : 'My Jobs') : 'Staff'"></span>
       <span x-show="session && reminderCount" class="absolute top-0.5 right-[28%] w-2 h-2 rounded-full bg-red-500"></span>
     </button>
   </div>
@@ -1452,7 +1493,7 @@
       <div class="rounded-xl bg-slate-50 border p-3 text-[11.5px] text-gray-600">
         <div class="font-bold text-gray-700 mb-1"><i class="fa-solid fa-paperclip mr-1"></i>Also sent automatically (helps us fix it faster)</div>
         <div x-text="'Page: ' + helpPageLabel()"></div>
-        <div x-text="'Logged in as: ' + (session ? session.user.name + ' (' + (isAdmin ? 'Admin' : 'Technician') + ')' : 'Not logged in')"></div>
+        <div x-text="'Logged in as: ' + (session ? session.user.name + ' (' + roleLabel(session.user.role) + ')' : 'Not logged in')"></div>
         <div x-text="'Device: ' + deviceLabel()"></div>
       </div>
       <button type="submit" class="btn w-full py-3 text-white bg-[#25D366] hover:bg-[#1ebe5b]"><i class="fa-brands fa-whatsapp text-lg"></i>Send on WhatsApp</button>
@@ -1584,7 +1625,7 @@
       </div>
       <div>
         <h4 class="text-xs font-bold text-brand-700 uppercase tracking-wider mb-3 pb-1 border-b flex items-center justify-between gap-2"><span><i class="fa-solid fa-folder-open mr-1"></i>Documents <span class="font-normal normal-case text-gray-400">(invoice, AMC / CMC, warranty, calibration… · PDF or photo · max 6 MB · admins only)</span></span></h4>
-        <label class="block border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition" :class="docDrag ? 'border-brand-500 bg-brand-50' : 'border-slate-300 hover:border-brand-400 bg-slate-50'" @dragover.prevent="docDrag=true" @dragleave.prevent="docDrag=false" @drop.prevent="docDrag=false; queueFiles($event.dataTransfer.files, 'eq')">
+        <label x-show="can('doc_add')" class="block border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition" :class="docDrag ? 'border-brand-500 bg-brand-50' : 'border-slate-300 hover:border-brand-400 bg-slate-50'" @dragover.prevent="docDrag=true" @dragleave.prevent="docDrag=false" @drop.prevent="docDrag=false; queueFiles($event.dataTransfer.files, 'eq')">
           <i class="fa-solid fa-cloud-arrow-up text-2xl text-brand-600"></i>
           <div class="text-sm font-semibold mt-1">Drag &amp; drop documents here, or <span class="text-brand-700 underline">choose files</span></div>
           <div class="text-[11px] text-gray-500 mt-0.5">Select many at once — invoice, AMC, CMC, warranty, calibration… · PDF, JPG, PNG, WEBP · max 6 MB each</div>
@@ -1632,7 +1673,7 @@
               </div>
               <button type="button" class="btn btn-soft btn-sm btn-icon" @click="viewDoc(d)" title="View"><i class="fa-solid fa-eye"></i></button>
               <button type="button" class="btn btn-soft btn-sm btn-icon" @click="downloadDoc(d)" title="Download"><i class="fa-solid fa-download"></i></button>
-              <button type="button" class="btn btn-danger btn-sm btn-icon" @click="deleteDoc(d)" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
+              <button type="button" class="btn btn-danger btn-sm btn-icon" x-show="can('doc_delete')" @click="deleteDoc(d)" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
             </div>
           </template>
           <div x-show="!eqDocsLoading && allEqDocs.length===0 && !docQueue.length" class="text-xs text-gray-400 p-2 text-center"><i class="fa-regular fa-folder-open mr-1"></i>No documents uploaded yet.</div>
@@ -1713,22 +1754,51 @@
   </div>
 </div>
 
-<!-- User modal (Admin / Technician) -->
+<!-- User modal (Admin / User / Technician) -->
 <div x-show="showUser" x-cloak x-transition.opacity.duration.150ms class="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center sm:p-4">
-  <div class="sheet bg-white max-w-lg w-full p-6 shadow-2xl fade-up">
+  <div class="sheet bg-white w-full p-6 shadow-2xl fade-up max-h-[92vh] overflow-y-auto" :class="userForm.role==='user' ? 'max-w-2xl' : 'max-w-lg'">
     <div class="flex items-center justify-between mb-4">
-      <h3 class="font-extrabold"><i class="fa-solid mr-2" :class="userForm.role==='admin' ? 'fa-user-shield text-brand-600' : 'fa-user-gear text-indigo-600'"></i><span x-text="(userForm.id ? 'Edit ' : 'Add ') + (userForm.role==='admin' ? 'Admin' : 'Technician')"></span></h3>
+      <h3 class="font-extrabold"><i class="fa-solid mr-2" :class="userForm.role==='admin' ? 'fa-user-shield text-brand-600' : userForm.role==='user' ? 'fa-users text-amber-600' : 'fa-user-gear text-indigo-600'"></i><span x-text="(userForm.id ? 'Edit ' : 'Add ') + roleLabel(userForm.role)"></span></h3>
       <button @click="showUser=false" class="btn btn-soft btn-icon" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <form @submit.prevent="saveUser()" class="grid sm:grid-cols-2 gap-3">
       <div class="sm:col-span-2"><label class="lbl">Full Name *</label><input type="text" x-model="userForm.name" class="inp" required></div>
-      <div><label class="lbl">Designation / Post</label><input type="text" x-model="userForm.post" class="inp" :placeholder="userForm.role==='admin' ? 'e.g. Biomedical Manager' : 'e.g. Biomedical Technician'"></div>
+      <div><label class="lbl">Designation / Post</label><input type="text" x-model="userForm.post" class="inp" :placeholder="userForm.role==='admin' ? 'e.g. Biomedical Manager' : userForm.role==='user' ? 'e.g. Data Entry Operator' : 'e.g. Biomedical Technician'"></div>
       <div><label class="lbl">Mobile <span x-show="userForm.role==='technician'" class="text-indigo-700">* (Login ID)</span></label><input type="tel" inputmode="numeric" maxlength="10" x-model="userForm.mobile" class="inp font-mono" :required="userForm.role==='technician'"></div>
-      <div x-show="userForm.role==='admin'"><label class="lbl">Username * (Login ID)</label><input type="text" x-model="userForm.username" class="inp font-mono" :required="userForm.role==='admin'" autocomplete="off"></div>
+      <div x-show="userForm.role!=='technician'"><label class="lbl">Username * (Login ID)</label><input type="text" x-model="userForm.username" class="inp font-mono" :required="userForm.role!=='technician'" autocomplete="off"></div>
       <div><label class="lbl">PIN <span x-text="userForm.id ? '(leave blank to keep)' : '* (min 4)'"></span></label><input type="text" x-model="userForm.pin" class="inp font-mono" :required="!userForm.id" autocomplete="off"></div>
       <div class="flex items-center gap-3 sm:pt-5"><button type="button" class="switch" :class="userForm.active && 'on'" @click="userForm.active=!userForm.active" aria-label="Active"></button><span class="text-sm" x-text="userForm.active ? 'Active' : 'Disabled'"></span></div>
-      <div class="sm:col-span-2 text-xs rounded-lg p-2.5" :class="userForm.role==='admin' ? 'bg-brand-50 text-brand-800' : 'bg-indigo-50 text-indigo-800'">
-        <i class="fa-solid fa-circle-info mr-1"></i><span x-text="userForm.role==='admin' ? 'Admins have full access: equipment, complaints, users, QR labels and settings.' : 'Technicians log in with mobile + PIN, see only their assigned complaints and can add work notes.'"></span>
+      <template x-if="userForm.role==='user'">
+        <div class="sm:col-span-2 border rounded-xl overflow-hidden">
+          <div class="px-3 py-2.5 bg-amber-50 border-b flex flex-wrap items-center gap-2 justify-between">
+            <div class="text-sm font-bold text-amber-900"><i class="fa-solid fa-user-lock mr-1"></i>Permissions <span class="font-normal text-xs text-amber-800" x-text="'(' + Object.values(userForm.perms).filter(Boolean).length + ' ticked)'"></span></div>
+            <div class="flex flex-wrap gap-1">
+              <template x-for="pr in PERM_PRESETS" :key="pr[0]"><button type="button" class="btn btn-soft btn-sm !py-1 !text-xs" @click="applyPreset(pr[2])"><i class="fa-solid" :class="pr[1]"></i><span x-text="pr[0]"></span></button></template>
+              <button type="button" class="btn btn-soft btn-sm !py-1 !text-xs" @click="userForm.perms = {}"><i class="fa-solid fa-eraser"></i>Clear</button>
+            </div>
+          </div>
+          <div class="grid sm:grid-cols-2 gap-x-4 gap-y-3 p-3">
+            <template x-for="g in PERM_GROUPS" :key="g[0]">
+              <div>
+                <button type="button" class="w-full flex items-center gap-2 text-xs font-bold text-gray-700 uppercase tracking-wider pb-1 mb-1 border-b" @click="togglePermGroup(g)">
+                  <i class="fa-regular text-sm" :class="permGroupState(g)==='all' ? 'fa-square-check text-brand-600' : permGroupState(g)==='some' ? 'fa-square-minus text-brand-500' : 'fa-square text-gray-400'"></i>
+                  <i class="fa-solid text-gray-400" :class="g[1]"></i><span x-text="g[0]"></span><span class="ml-auto font-normal normal-case text-[10px] text-gray-400">all</span>
+                </button>
+                <template x-for="p in g[2]" :key="p[0]">
+                  <label class="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-slate-50 cursor-pointer text-sm">
+                    <input type="checkbox" class="w-4 h-4 accent-emerald-600" :checked="!!userForm.perms[p[0]]" @change="togglePerm(p[0])">
+                    <span :class="/delete/.test(p[0]) ? 'text-red-700' : /settings/.test(p[0]) ? 'text-purple-700' : ''" x-text="p[1]"></span>
+                    <i x-show="/delete|settings/.test(p[0])" class="fa-solid fa-triangle-exclamation text-[10px] text-red-400" title="Sensitive"></i>
+                  </label>
+                </template>
+              </div>
+            </template>
+          </div>
+          <div class="px-3 py-2 bg-slate-50 border-t text-[11px] text-gray-500"><i class="fa-solid fa-shield-halved mr-1"></i>Users can never add / edit admins, users or technicians. Unticked actions are hidden in the app <strong>and</strong> blocked on the server.</div>
+        </div>
+      </template>
+      <div class="sm:col-span-2 text-xs rounded-lg p-2.5" :class="userForm.role==='admin' ? 'bg-brand-50 text-brand-800' : userForm.role==='user' ? 'bg-amber-50 text-amber-800' : 'bg-indigo-50 text-indigo-800'">
+        <i class="fa-solid fa-circle-info mr-1"></i><span x-text="userForm.role==='admin' ? 'Admins have full access: equipment, complaints, users, QR labels and settings.' : userForm.role==='user' ? 'Users log in with username + PIN and see only the tabs and buttons you ticked above.' : 'Technicians log in with mobile + PIN, see only their assigned complaints and can add work notes.'"></span>
       </div>
       <div class="sm:col-span-2 flex justify-end gap-2 pt-2 border-t">
         <button type="button" class="btn btn-soft" @click="showUser=false">Cancel</button>
@@ -1919,7 +1989,7 @@
         <p class="text-sm text-gray-600 mt-1" x-text="(pmEquip ? '#' + pmEquip.id + ' ' + pmEquip.name : '') + ' · next PM due ' + fmtD(pmDone?.next_due)"></p>
         <div class="mt-6 flex flex-wrap justify-center gap-2">
           <button class="btn btn-primary" @click="printPM(pmDone.id)"><i class="fa-solid fa-print"></i>Print signed report</button>
-          <button class="btn btn-soft" @click="openPM()"><i class="fa-solid fa-plus"></i>Next equipment</button>
+          <button class="btn btn-soft" x-show="can('pm_add')" @click="openPM()"><i class="fa-solid fa-plus"></i>Next equipment</button>
           <button class="btn btn-soft" @click="showPM=false">Close</button>
         </div>
       </div>
@@ -2305,9 +2375,20 @@ const LocalDB = (() => {
   }
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || seed(); } catch (e) { return seed(); } }
   function save(db) { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { fail('STORAGE_FULL'); } }
-  const userJson = u => ({ id:u.id, role:u.role, name:u.name, post:u.post, mobile:u.mobile, username:u.username, active:u.active, created_at:u.created_at });
+  const userJson = u => ({ id:u.id, role:u.role, name:u.name, post:u.post, mobile:u.mobile, username:u.username, active:u.active, created_at:u.created_at, perms: u.role === 'user' ? (u.perms || {}) : {} });
+  const PERM_KEYS = ['equip_view','equip_add','equip_edit','equip_delete','doc_add','doc_delete','qr_print','complaint_view','complaint_edit','complaint_close','complaint_delete','nabh_view','pm_add','cal_add','condemn_add','record_delete','checklist_edit','audit_view','tech_view','settings'];
+  const cleanPerms = p => Object.fromEntries(PERM_KEYS.filter(k => p && p[k] === true).map(k => [k, true]));
+  const can = (u, p) => u.role === 'admin' || (u.role === 'user' && String(p).split('|').some(k => (u.perms || {})[k.trim()] === true));
   const noImg = e => { const { img_front, img_back, img_label, ...r } = e; return r; };
-  function auth(db, token, role) { const u = db.users.find(x => x.id === db.sessions[token] && x.active); if (!u) fail('SESSION_EXPIRED'); if (role && u.role !== role) fail('FORBIDDEN'); return u; }
+  // role: null = any login · 'admin'/'technician'/'user' = exact role · 'hub' = admin or user · else permission key(s)  (mirror of {P}__auth)
+  function auth(db, token, role) {
+    const u = db.users.find(x => x.id === db.sessions[token] && x.active); if (!u) fail('SESSION_EXPIRED');
+    if (!role) return u;
+    if (['admin', 'technician', 'user'].includes(role)) { if (u.role !== role) fail('FORBIDDEN'); }
+    else if (role === 'hub') { if (!['admin', 'user'].includes(u.role)) fail('FORBIDDEN'); }
+    else if (!can(u, role)) fail('FORBIDDEN');
+    return u;
+  }
   function cJson(db, c) { const u = db.users.find(x => x.id === c.assigned_to); const { edit_log, photo, ...r } = c; return Object.assign({ parts: [], parts_cost: 0, rating: null, feedback: '', escalated_at: null, escalated_to: '' }, r, { has_photo: !!photo, assigned_name: u ? u.name : '', assigned_post: u ? u.post : '', assigned_mobile: u ? u.mobile : '', edit_count: (edit_log || []).length }); }
   const adminCount = (db, ex) => db.users.filter(u => u.role === 'admin' && u.active && u.id !== ex).length;
   const byOpenDesc = (a, b) => b.opened_at.localeCompare(a.opened_at);
@@ -2341,18 +2422,19 @@ const LocalDB = (() => {
       db.complaints.unshift(c); save(db); return { code: c.code, tat_hours: tat, equipment_name: e.name, opened_at: t };
     },
     track_complaints({ p_mobile }) { const m = String(p_mobile || '').trim(); if (!/^\d{10}$/.test(m)) return []; return load().complaints.filter(c => c.reporter_mobile === m).sort(byOpenDesc).slice(0, 100).map(pub); },
-    admin_data({ p_token }) { const db = load(); auth(db, p_token, 'admin'); const docs = db.documents || []; return { equipment: db.equipment.map(e => Object.assign(noImg(e), { doc_count: docs.filter(d => d.equipment_id === e.id).length })), complaints: db.complaints.slice().sort(byOpenDesc).map(c => cJson(db, c)), users: db.users.map(userJson), settings: db.settings }; },
+    admin_data({ p_token }) { const db = load(); const me = auth(db, p_token, 'hub'); const docs = db.documents || []; return { equipment: db.equipment.map(e => Object.assign(noImg(e), { doc_count: docs.filter(d => d.equipment_id === e.id).length })), complaints: can(me, 'complaint_view') ? db.complaints.slice().sort(byOpenDesc).map(c => cJson(db, c)) : [], users: db.users.filter(u => me.role === 'admin' || u.role === 'technician' || u.id === me.id).map(userJson), settings: db.settings }; },
     save_equipment({ p_token, p_data: d }) {
-      const db = load(); auth(db, p_token, 'admin'); if (!String(d.name || '').trim()) fail('NAME_REQUIRED');
+      const db = load(); const u = auth(db, p_token, 'equip_add|equip_edit'); if (!String(d.name || '').trim()) fail('NAME_REQUIRED');
       let e = d.id && db.equipment.find(x => x.id === d.id);
+      if (!can(u, e ? 'equip_edit' : 'equip_add')) fail('FORBIDDEN');
       if (!e) { e = { id: String(db.eqSeq++), created_at: nowISO() }; db.equipment.unshift(e); }
       EQ_FIELDS.forEach(f => e[f] = d[f] == null ? '' : d[f]); if ('extra' in d) e.extra = cleanExtra(d.extra); else e.extra = e.extra || {}; e.name = String(d.name).trim(); e.status = e.status || 'Operational'; e.updated_at = nowISO();
       save(db); return noImg(e);
     },
-    delete_equipment({ p_token, p_ids }) { const db = load(); auth(db, p_token, 'admin'); const n = db.equipment.length; db.equipment = db.equipment.filter(e => !p_ids.includes(e.id)); db.documents = (db.documents || []).filter(d => !p_ids.includes(d.equipment_id)); save(db); return n - db.equipment.length; },
-    doc_list({ p_token, p_equipment_id }) { const db = load(); auth(db, p_token, 'admin'); return (db.documents || []).filter(d => d.equipment_id === p_equipment_id).map(({ data, ...m }) => m).sort((a, b) => b.created_at.localeCompare(a.created_at)); },
+    delete_equipment({ p_token, p_ids }) { const db = load(); auth(db, p_token, 'equip_delete'); const n = db.equipment.length; db.equipment = db.equipment.filter(e => !p_ids.includes(e.id)); db.documents = (db.documents || []).filter(d => !p_ids.includes(d.equipment_id)); save(db); return n - db.equipment.length; },
+    doc_list({ p_token, p_equipment_id }) { const db = load(); auth(db, p_token, 'hub'); return (db.documents || []).filter(d => d.equipment_id === p_equipment_id).map(({ data, ...m }) => m).sort((a, b) => b.created_at.localeCompare(a.created_at)); },
     doc_add({ p_token, p_equipment_id, p_kind, p_file_name, p_mime, p_data, p_note }) {
-      const db = load(); const u = auth(db, p_token, 'admin');
+      const db = load(); const u = auth(db, p_token, arguments[0]._cal ? 'cal_add' : 'doc_add');
       if (!db.equipment.some(e => e.id === p_equipment_id)) fail('EQUIPMENT_NOT_FOUND');
       if (!['invoice','amc','cmc','warranty','calibration','service','other'].includes(p_kind)) fail('INVALID_DOC_TYPE');
       if (!['application/pdf','image/jpeg','image/png','image/webp'].includes(p_mime)) fail('INVALID_FILE_TYPE');
@@ -2362,11 +2444,11 @@ const LocalDB = (() => {
       const d = { id: uid(), equipment_id: p_equipment_id, kind: p_kind, file_name: String(p_file_name || 'document').slice(0, 150), mime: p_mime, size_bytes: size, data: p_data, note: String(p_note || '').slice(0, 300), uploaded_by: u.name, created_at: nowISO() };
       db.documents.push(d); save(db); const { data, ...m } = d; return m;
     },
-    doc_get({ p_token, p_id }) { const db = load(); auth(db, p_token, 'admin'); const d = (db.documents || []).find(x => x.id === p_id); if (!d) fail('NOT_FOUND'); return { file_name: d.file_name, mime: d.mime, data: d.data }; },
-    doc_delete({ p_token, p_id }) { const db = load(); auth(db, p_token, 'admin'); db.documents = (db.documents || []).filter(d => d.id !== p_id); save(db); return null; },
+    doc_get({ p_token, p_id }) { const db = load(); auth(db, p_token, 'hub'); const d = (db.documents || []).find(x => x.id === p_id); if (!d) fail('NOT_FOUND'); return { file_name: d.file_name, mime: d.mime, data: d.data }; },
+    doc_delete({ p_token, p_id }) { const db = load(); auth(db, p_token, 'doc_delete'); db.documents = (db.documents || []).filter(d => d.id !== p_id); save(db); return null; },
     save_complaint({ p_token, p_data: d }) {
-      const db = load(); const u = auth(db, p_token, 'admin'); const c = db.complaints.find(x => x.id === d.id); if (!c) fail('NOT_FOUND');
-      const status = d.status || c.status; const notes = d.resolution_notes != null ? d.resolution_notes : c.resolution_notes;
+      const db = load(); const u = auth(db, p_token, 'complaint_edit'); const c = db.complaints.find(x => x.id === d.id); if (!c) fail('NOT_FOUND');
+      const status = d.status || c.status; if (status === 'Closed' && c.status !== 'Closed' && !can(u, 'complaint_close')) fail('FORBIDDEN'); const notes = d.resolution_notes != null ? d.resolution_notes : c.resolution_notes;
       if (status === 'Closed' && !String(notes).trim()) fail('NOTES_REQUIRED');
       if (d.message && String(d.message).trim()) c.message = String(d.message).trim();
       if (d.reporter_name != null) c.reporter_name = d.reporter_name; if (d.reporter_mobile != null) c.reporter_mobile = d.reporter_mobile;
@@ -2378,14 +2460,14 @@ const LocalDB = (() => {
       c.updated_at = nowISO(); c.edit_log = (c.edit_log || []).concat([{ at: nowISO(), by: u.name }]); save(db); return cJson(db, c);
     },
     close_complaint({ p_token, p_id, p_notes, p_parts }) {
-      const db = load(); const u = auth(db, p_token, 'admin'); if (!String(p_notes || '').trim()) fail('NOTES_REQUIRED');
+      const db = load(); const u = auth(db, p_token, 'complaint_close'); if (!String(p_notes || '').trim()) fail('NOTES_REQUIRED');
       const c = db.complaints.find(x => x.id === p_id && x.status !== 'Closed'); if (!c) fail('NOT_FOUND');
       if (p_parts) { c.parts = cleanParts(p_parts); c.parts_cost = partsCost(c.parts); }
       Object.assign(c, { status: 'Closed', resolution_notes: String(p_notes).trim(), closed_at: nowISO(), closed_by: u.name, updated_at: nowISO() }); save(db); return cJson(db, c);
     },
-    delete_complaint({ p_token, p_id }) { const db = load(); auth(db, p_token, 'admin'); db.complaints = db.complaints.filter(c => c.id !== p_id); save(db); return null; },
+    delete_complaint({ p_token, p_id }) { const db = load(); auth(db, p_token, 'complaint_delete'); db.complaints = db.complaints.filter(c => c.id !== p_id); save(db); return null; },
     save_user({ p_token, p_data: d }) {
-      const db = load(); auth(db, p_token, 'admin'); const role = d.role || 'technician'; const mobile = String(d.mobile || '').trim();
+      const db = load(); auth(db, p_token, 'admin'); const role = d.role || 'technician'; const mobile = String(d.mobile || '').trim(); if (!['admin', 'technician', 'user'].includes(role)) fail('INVALID_ROLE');
       if (!String(d.name || '').trim()) fail('NAME_REQUIRED');
       let username; if (role === 'technician') { if (!/^\d{10}$/.test(mobile)) fail('INVALID_MOBILE'); username = mobile; } else { username = String(d.username || '').trim().toLowerCase(); if (!username) fail('USERNAME_REQUIRED'); }
       if (db.users.some(x => x.username.toLowerCase() === username && x.id !== d.id)) fail('USERNAME_TAKEN');
@@ -2393,6 +2475,7 @@ const LocalDB = (() => {
       if (!d.id) { if (!pin) fail('PIN_REQUIRED'); u = { id: uid(), created_at: nowISO() }; db.users.push(u); }
       else { u = db.users.find(x => x.id === d.id); if (!u) fail('NOT_FOUND'); if (u.role === 'admin' && u.active && (role !== 'admin' || !active) && adminCount(db, u.id) < 3) fail('MIN_3_ADMINS'); }
       Object.assign(u, { role, name: String(d.name).trim(), post: d.post || '', mobile, username, active }); if (pin) u.pin = pin;
+      u.perms = role !== 'user' ? {} : ('perms' in d ? cleanPerms(d.perms) : (u.perms || {}));
       if (!active) for (const k in db.sessions) if (db.sessions[k] === u.id) delete db.sessions[k];
       save(db); return userJson(u);
     },
@@ -2401,7 +2484,7 @@ const LocalDB = (() => {
       const u = db.users.find(x => x.id === p_id); if (!u) return null; if (u.role === 'admin' && u.active && adminCount(db, u.id) < 3) fail('MIN_3_ADMINS');
       db.users = db.users.filter(x => x.id !== p_id); db.complaints.forEach(c => { if (c.assigned_to === p_id) c.assigned_to = null; }); save(db); return null;
     },
-    save_settings({ p_token, p_data }) { const db = load(); auth(db, p_token, 'admin'); Object.assign(db.settings, p_data); save(db); return db.settings; },
+    save_settings({ p_token, p_data }) { const db = load(); auth(db, p_token, 'settings'); Object.assign(db.settings, p_data); save(db); return db.settings; },
     tech_data({ p_token }) { const db = load(); const u = auth(db, p_token, 'technician'); return { complaints: db.complaints.filter(c => c.assigned_to === u.id).sort(byOpenDesc).map(c => cJson(db, c)) }; },
     tech_save_notes({ p_token, p_id, p_notes, p_parts }) {
       const db = load(); const u = auth(db, p_token, 'technician'); const c = db.complaints.find(x => x.id === p_id && x.assigned_to === u.id && x.status !== 'Closed'); if (!c) fail('NOT_FOUND');
@@ -2414,16 +2497,16 @@ const LocalDB = (() => {
       if (!c) fail('NOT_FOUND'); if (c.status !== 'Closed') fail('NOT_CLOSED'); if (c.rating) fail('ALREADY_RATED');
       Object.assign(c, { rating: r, feedback: String(p_feedback || '').trim().slice(0, 500), rated_at: nowISO() }); save(db); return { code: c.code, rating: r };
     },
-    complaint_photo({ p_token, p_id }) { const db = load(); const u = auth(db, p_token); const c = db.complaints.find(x => x.id === p_id && (u.role === 'admin' || x.assigned_to === u.id)); if (!c) fail('NOT_FOUND'); return c.photo || ''; },
-    complaint_escalate({ p_token, p_id, p_to }) { const db = load(); auth(db, p_token, 'admin'); const c = db.complaints.find(x => x.id === p_id && x.status !== 'Closed'); if (!c) fail('NOT_FOUND'); Object.assign(c, { escalated_at: nowISO(), escalated_to: String(p_to || '').slice(0, 120), updated_at: nowISO() }); save(db); return cJson(db, c); },
+    complaint_photo({ p_token, p_id }) { const db = load(); const u = auth(db, p_token); const c = db.complaints.find(x => x.id === p_id && (can(u, 'complaint_view') || x.assigned_to === u.id)); if (!c) fail('NOT_FOUND'); return c.photo || ''; },
+    complaint_escalate({ p_token, p_id, p_to }) { const db = load(); auth(db, p_token, 'complaint_edit'); const c = db.complaints.find(x => x.id === p_id && x.status !== 'Closed'); if (!c) fail('NOT_FOUND'); Object.assign(c, { escalated_at: nowISO(), escalated_to: String(p_to || '').slice(0, 120), updated_at: nowISO() }); save(db); return cJson(db, c); },
     pm_templates({ p_token }) { const db = load(); auth(db, p_token); return Object.assign({}, PM_DEFAULTS, db.pmTemplates || {}); },
     pm_template_save({ p_token, p_category, p_items }) {
-      const db = load(); auth(db, p_token, 'admin'); const items = (p_items || []).map(x => String(x).trim().slice(0, 300)).filter(Boolean);
+      const db = load(); auth(db, p_token, 'checklist_edit'); const items = (p_items || []).map(x => String(x).trim().slice(0, 300)).filter(Boolean);
       if (!String(p_category || '').trim()) fail('NAME_REQUIRED'); if (!items.length) fail('CHECKLIST_EMPTY'); if (items.length > 60) fail('CHECKLIST_TOO_LONG');
       db.pmTemplates = db.pmTemplates || {}; db.pmTemplates[String(p_category).trim()] = items; save(db); return items;
     },
     pm_save({ p_token, p_data: d }) {
-      const db = load(); const u = auth(db, p_token); const e = db.equipment.find(x => x.id === String(d.equipment_id || '').trim()); if (!e) fail('EQUIPMENT_NOT_FOUND');
+      const db = load(); const u = auth(db, p_token); if (u.role === 'user' && !can(u, 'pm_add')) fail('FORBIDDEN'); const e = db.equipment.find(x => x.id === String(d.equipment_id || '').trim()); if (!e) fail('EQUIPMENT_NOT_FOUND');
       if (!Array.isArray(d.results) || !d.results.length) fail('CHECKLIST_EMPTY'); if (d.results.some(x => !['ok', 'fail', 'na'].includes(x.result))) fail('CHECKLIST_INCOMPLETE');
       if (!d.signature) fail('SIGNATURE_REQUIRED');
       const date = d.pm_date || nowISO().slice(0, 10); if (date > localDay(0)) fail('FUTURE_DATE');
@@ -2434,23 +2517,23 @@ const LocalDB = (() => {
     },
     pm_list({ p_token, p_equipment_id }) {
       const db = load(); const u = auth(db, p_token);
-      return (db.pm || []).filter(r => (!p_equipment_id || r.equipment_id === p_equipment_id) && (u.role === 'admin' || r.done_by_id === u.id))
+      return (db.pm || []).filter(r => (!p_equipment_id || r.equipment_id === p_equipment_id) && (can(u, 'nabh_view') || r.done_by_id === u.id))
         .sort((a, b) => (b.pm_date + b.created_at).localeCompare(a.pm_date + a.created_at))
         .map(r => { const e = db.equipment.find(x => x.id === r.equipment_id) || {}; const { signature, results, ...m } = r; return Object.assign(m, { equipment_name: e.name, department: e.department, fail_count: results.filter(x => x.result === 'fail').length, item_count: results.length }); });
     },
-    pm_get({ p_token, p_id }) { const db = load(); const u = auth(db, p_token); const r = (db.pm || []).find(x => x.id === p_id && (u.role === 'admin' || x.done_by_id === u.id)); if (!r) fail('NOT_FOUND'); return Object.assign({}, r, { equipment: noImg(db.equipment.find(x => x.id === r.equipment_id) || {}) }); },
-    pm_delete({ p_token, p_id }) { const db = load(); auth(db, p_token, 'admin'); db.pm = (db.pm || []).filter(x => x.id !== p_id); save(db); return null; },
+    pm_get({ p_token, p_id }) { const db = load(); const u = auth(db, p_token); const r = (db.pm || []).find(x => x.id === p_id && (can(u, 'nabh_view') || x.done_by_id === u.id)); if (!r) fail('NOT_FOUND'); return Object.assign({}, r, { equipment: noImg(db.equipment.find(x => x.id === r.equipment_id) || {}) }); },
+    pm_delete({ p_token, p_id }) { const db = load(); auth(db, p_token, 'record_delete'); db.pm = (db.pm || []).filter(x => x.id !== p_id); save(db); return null; },
     cal_save({ p_token, p_data: d, p_file_name, p_mime, p_file_data }) {
-      const db = load(); const u = auth(db, p_token, 'admin'); const e = db.equipment.find(x => x.id === String(d.equipment_id || '').trim()); if (!e) fail('EQUIPMENT_NOT_FOUND');
+      const db = load(); const u = auth(db, p_token, 'cal_add'); const e = db.equipment.find(x => x.id === String(d.equipment_id || '').trim()); if (!e) fail('EQUIPMENT_NOT_FOUND');
       if (!p_file_data) fail('CERTIFICATE_REQUIRED'); if (!d.cal_date) fail('DATE_REQUIRED'); if (d.cal_date > localDay(0)) fail('FUTURE_DATE');
-      const doc = this.doc_add({ p_token, p_equipment_id: e.id, p_kind: 'calibration', p_file_name, p_mime, p_data: p_file_data, p_note: 'Calibration ' + d.cal_date + (d.certificate_no ? ' · Cert ' + d.certificate_no : '') });
+      const doc = this.doc_add({ _cal: true, p_token, p_equipment_id: e.id, p_kind: 'calibration', p_file_name, p_mime, p_data: p_file_data, p_note: 'Calibration ' + d.cal_date + (d.certificate_no ? ' · Cert ' + d.certificate_no : '') });
       const db2 = load(); const e2 = db2.equipment.find(x => x.id === e.id); const next = d.next_due || addDays(d.cal_date, Number(db2.settings.cal_interval_days) || 365);
       const r = { id: uid(), equipment_id: e.id, cal_date: d.cal_date, next_due: next, agency: d.agency || '', certificate_no: d.certificate_no || '', result: d.result || 'Pass', doc_id: doc.id, remarks: d.remarks || '', created_by: u.name, created_at: nowISO() };
       (db2.cal = db2.cal || []).push(r); if (!e2.calibration_done || d.cal_date >= e2.calibration_done) { e2.calibration_done = d.cal_date; e2.next_calibration = next; } save(db2); return r;
     },
-    cal_delete({ p_token, p_id }) { const db = load(); auth(db, p_token, 'admin'); const r = (db.cal || []).find(x => x.id === p_id); db.cal = (db.cal || []).filter(x => x.id !== p_id); if (r) db.documents = (db.documents || []).filter(x => x.id !== r.doc_id); save(db); return null; },
+    cal_delete({ p_token, p_id }) { const db = load(); auth(db, p_token, 'record_delete'); const r = (db.cal || []).find(x => x.id === p_id); db.cal = (db.cal || []).filter(x => x.id !== p_id); if (r) db.documents = (db.documents || []).filter(x => x.id !== r.doc_id); save(db); return null; },
     condemn_save({ p_token, p_data: d }) {
-      const db = load(); const u = auth(db, p_token, 'admin'); const st = d.status || 'Proposed'; if (!String(d.reason || '').trim()) fail('REASON_REQUIRED');
+      const db = load(); const u = auth(db, p_token, 'condemn_add'); const st = d.status || 'Proposed'; if (!String(d.reason || '').trim()) fail('REASON_REQUIRED');
       db.condemn = db.condemn || []; let r;
       if (!d.id) { const e = db.equipment.find(x => x.id === String(d.equipment_id || '').trim()); if (!e) fail('EQUIPMENT_NOT_FOUND'); if (db.condemn.some(x => x.equipment_id === e.id && x.status !== 'Rejected')) fail('ALREADY_PROPOSED');
         r = { id: uid(), equipment_id: e.id, proposed_by: u.name, proposed_at: nowISO(), status: 'Proposed', prev_status: e.status, decided_by: '', decided_at: null }; db.condemn.push(r); }
@@ -2464,13 +2547,13 @@ const LocalDB = (() => {
       if (st === 'Approved') e.status = 'Condemned'; else if (e.status === 'Condemned') e.status = r.prev_status || 'Out of Service';
       save(db); return r;
     },
-    condemn_delete({ p_token, p_id }) { const db = load(); auth(db, p_token, 'admin'); const r = (db.condemn || []).find(x => x.id === p_id); db.condemn = (db.condemn || []).filter(x => x.id !== p_id); if (r && r.status === 'Approved') { const e = db.equipment.find(x => x.id === r.equipment_id); if (e && e.status === 'Condemned') e.status = r.prev_status || 'Out of Service'; } save(db); return null; },
+    condemn_delete({ p_token, p_id }) { const db = load(); auth(db, p_token, 'record_delete'); const r = (db.condemn || []).find(x => x.id === p_id); db.condemn = (db.condemn || []).filter(x => x.id !== p_id); if (r && r.status === 'Approved') { const e = db.equipment.find(x => x.id === r.equipment_id); if (e && e.status === 'Condemned') e.status = r.prev_status || 'Out of Service'; } save(db); return null; },
     nabh_data({ p_token }) {
-      const db = load(); auth(db, p_token, 'admin'); const eq = id => db.equipment.find(x => x.id === id) || {};
+      const db = load(); auth(db, p_token, 'nabh_view'); const eq = id => db.equipment.find(x => x.id === id) || {};
       return { pm: this.pm_list({ p_token }), calibrations: (db.cal || []).slice().sort((a, b) => b.cal_date.localeCompare(a.cal_date)).map(c => Object.assign({}, c, { equipment_name: eq(c.equipment_id).name, department: eq(c.equipment_id).department })),
         condemnations: (db.condemn || []).slice().sort((a, b) => b.proposed_at.localeCompare(a.proposed_at)).map(c => Object.assign({}, c, { equipment: noImg(eq(c.equipment_id)) })), templates: this.pm_templates({ p_token }) };
     },
-    audit_list({ p_token, p_before, p_limit }) { const db = load(); auth(db, p_token, 'admin'); return (db.audit || []).filter(a => !p_before || a.id < p_before).sort((a, b) => b.id - a.id).slice(0, p_limit || 200); }
+    audit_list({ p_token, p_before, p_limit }) { const db = load(); auth(db, p_token, 'audit_view'); return (db.audit || []).filter(a => !p_before || a.id < p_before).sort((a, b) => b.id - a.id).slice(0, p_limit || 200); }
   };
   const AUD = { save_equipment: ['save', 'equipment'], delete_equipment: ['delete', 'equipment'], submit_complaint: ['insert', 'complaints'], save_complaint: ['update', 'complaints'], close_complaint: ['close', 'complaints'], delete_complaint: ['delete', 'complaints'],
     save_user: ['save', 'users'], delete_user: ['delete', 'users'], save_settings: ['update', 'settings'], tech_save_notes: ['update', 'complaints'], doc_add: ['insert', 'documents'], doc_delete: ['delete', 'documents'], rate_complaint: ['rate', 'complaints'], complaint_escalate: ['escalate', 'complaints'],
@@ -2521,10 +2604,17 @@ function medEquipApp() {
     PHOTO_FIELDS: [['Front view', 'img_front'], ['Back view', 'img_back'], ['Label / nameplate', 'img_label']],
     COMPLAINT_FILTERS: [['active', 'Active', 'fa-bolt'], ['Open', 'Open', 'fa-envelope-open'], ['In Progress', 'In Progress', 'fa-spinner'], ['overdue', 'Overdue', 'fa-stopwatch'], ['unassigned', 'Unassigned', 'fa-user-clock'], ['all', 'All', 'fa-list']],
     SETTINGS_TABS: [['tat', 'Complaint TAT', 'fa-stopwatch'], ['reminders', 'Reminders', 'fa-bell'], ['nabh', 'NABH & Escalation', 'fa-clipboard-check'], ['qr', 'QR & Public Link', 'fa-qrcode'], ['account', 'My Account', 'fa-user-shield'], ['system', 'System', 'fa-server']],
+    PERM_GROUPS: [
+      ['Equipment', 'fa-stethoscope', [['equip_view', 'View equipment list'], ['equip_add', 'Add / register equipment & Import Excel'], ['equip_edit', 'Edit equipment details'], ['equip_delete', 'Delete equipment'], ['doc_add', 'Upload documents (invoice, AMC…)'], ['doc_delete', 'Delete documents'], ['qr_print', 'Print QR labels']]],
+      ['Complaints', 'fa-headset', [['complaint_view', 'View complaints & history'], ['complaint_edit', 'Assign technician / edit complaint'], ['complaint_close', 'Close complaints'], ['complaint_delete', 'Delete complaints']]],
+      ['NABH & PM', 'fa-clipboard-check', [['nabh_view', 'View PM, calibration & condemnation'], ['pm_add', 'Do PM (checklist)'], ['cal_add', 'Add calibration'], ['condemn_add', 'Condemnation proposal'], ['record_delete', 'Delete PM / calibration records'], ['checklist_edit', 'Edit PM checklists'], ['audit_view', 'View audit log']]],
+      ['Other', 'fa-sliders', [['tech_view', 'View technicians'], ['settings', 'Change settings']]]
+    ],
+    PERM_PRESETS: [['Data entry', 'fa-keyboard', ['equip_view', 'equip_add', 'doc_add']], ['Data entry + edit', 'fa-pen-to-square', ['equip_view', 'equip_add', 'equip_edit', 'doc_add', 'qr_print']], ['View only', 'fa-eye', ['equip_view', 'complaint_view', 'nabh_view']], ['Complaint desk', 'fa-headset', ['equip_view', 'complaint_view', 'complaint_edit', 'complaint_close']]],
     PERMISSIONS: [
-      ['View equipment details & history', 1, 1, 1], ['Raise & track complaints', 1, 1, 1], ['Register / edit / delete equipment', 1, 0, 0],
-      ['Assign technicians, edit TAT & complaints', 1, 0, 0], ['Close / reopen complaints', 1, 0, 0], ['Update work notes on assigned jobs', 0, 1, 0],
-      ['Add / manage admins & technicians', 1, 0, 0], ['Print reports & QR labels, export Excel', 1, 0, 0], ['Change settings', 1, 0, 0]
+      ['View equipment details & history', 1, 1, 1, 1], ['Raise & track complaints', 1, 1, 1, 1], ['Register / edit / delete equipment', 1, 0, 0, 2],
+      ['Assign technicians, edit TAT & complaints', 1, 0, 0, 2], ['Close / reopen complaints', 1, 0, 0, 2], ['Update work notes on assigned jobs', 0, 1, 0, 0],
+      ['Add / manage admins, users & technicians', 1, 0, 0, 0], ['Print reports & QR labels, export Excel', 1, 0, 0, 2], ['Change settings', 1, 0, 0, 2]
     ],
 
     route: 'lookup', session: null, lastSync: null, pollTimer: null,
@@ -2583,7 +2673,7 @@ function medEquipApp() {
       safeUrl(location.pathname + (r === 'lookup' && this.record ? '?id=' + this.record.id : '') + (r !== 'lookup' ? '#' + r : ''));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    setAdminTab(t) { this.route = 'admin'; this.adminTab = t; if (t === 'nabh') this.loadNabh(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
+    setAdminTab(t) { if (!this.tabAllowed(t)) return this.toast(ERRORS.FORBIDDEN, 'warn'); this.route = 'admin'; this.adminTab = t; if (t === 'nabh') this.loadNabh(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
     toast(msg, type = 'ok') { const id = Date.now() + Math.random(); this.toasts.push({ id, msg, type }); setTimeout(() => this.toasts = this.toasts.filter(t => t.id !== id), type === 'error' ? 5000 : 3200); },
     async api(fn, args = {}, { silent = false } = {}) {
       this.busy++;
@@ -2592,7 +2682,11 @@ function medEquipApp() {
       finally { this.busy--; }
     },
     get token() { return this.session && this.session.token; },
-    get isAdmin() { return !!(this.session && this.session.user.role === 'admin'); },
+    get isHub() { return !!(this.session && ['admin', 'user'].includes(this.session.user.role)); },   // uses the Admin Hub
+    get isAdmin() { return !!(this.session && this.session.user.role === 'admin'); },                // full access
+    get isUser() { return !!(this.session && this.session.user.role === 'user'); },                  // data-entry user
+    can(p) { if (!this.session) return false; const u = this.session.user; if (u.role === 'admin') return true; return u.role === 'user' && String(p).split('|').some(k => !!(u.perms || {})[k]); },
+    roleLabel(r) { return { admin: 'Admin', user: 'User', technician: 'Technician' }[r] || r; },
 
     /* -------------------------------- public -------------------------------- */
     async lookup() {
@@ -2657,7 +2751,7 @@ function medEquipApp() {
     },
     async afterLogin(navigate) {
       await this.refresh(true);
-      if (navigate || ['admin', 'tech'].includes(location.hash.replace('#', ''))) { this.route = this.isAdmin ? 'admin' : 'tech'; this.adminTab = MOD.studio ? 'qr' : 'dashboard'; }
+      if (navigate || ['admin', 'tech'].includes(location.hash.replace('#', ''))) { this.route = this.isHub ? 'admin' : 'tech'; this.adminTab = MOD.studio && this.tabAllowed('qr') ? 'qr' : 'dashboard'; }
       this.buildReminders();
       if (!MOD.studio && this.reminders.length && !this.isSnoozed() && this.settings.popup_on_login !== false) this.showReminder = true;
       this.startPolling();
@@ -2678,7 +2772,7 @@ function medEquipApp() {
     async refresh(silent = false) {
       if (!this.session) return;
       try {
-        if (this.isAdmin) {
+        if (this.isHub) {
           const d = await this.api('admin_data', { p_token: this.token }, { silent });
           this.equipment = d.equipment || []; this.complaints = d.complaints || []; this.users = d.users || [];
           this.settings = Object.assign({}, this.settings, d.settings || {}); this.settingsForm = Object.assign({}, this.settings);
@@ -2687,7 +2781,7 @@ function medEquipApp() {
       } catch (e) {}
     },
     startPolling() { clearInterval(this.pollTimer); this.pollTimer = setInterval(() => this.poll(), Math.max(1, Number(this.settings.poll_minutes) || 1) * 60000); },
-    currentComplaintList() { return this.isAdmin ? this.complaints : this.techComplaints; },
+    currentComplaintList() { return this.isHub ? this.complaints : this.techComplaints; },
     async poll() {
       if (!this.session || document.hidden) return;
       const before = new Set(this.currentComplaintList().map(c => c.id));
@@ -2695,8 +2789,8 @@ function medEquipApp() {
       const fresh = this.currentComplaintList().filter(c => !before.has(c.id) && c.status !== 'Closed');
       if (fresh.length) {
         this.buildReminders();
-        this.reminders.unshift({ icon: 'fa-bell', cls: 'bg-red-100 text-red-700', title: fresh.length + (this.isAdmin ? ' new complaint(s) received' : ' new job(s) assigned to you'), detail: fresh.map(c => c.code + ' · ' + c.equipment_name).join(', '),
-          action: () => this.isAdmin ? (this.setAdminTab('complaints'), this.cFilter = 'active') : (this.route = 'tech') });
+        this.reminders.unshift({ icon: 'fa-bell', cls: 'bg-red-100 text-red-700', title: fresh.length + (this.isHub ? ' new complaint(s) received' : ' new job(s) assigned to you'), detail: fresh.map(c => c.code + ' · ' + c.equipment_name).join(', '),
+          action: () => this.isHub ? (this.setAdminTab('complaints'), this.cFilter = 'active') : (this.route = 'tech') });
         this.showReminder = true;
         try { navigator.vibrate && navigator.vibrate(200); } catch (e) {}
         this.desktopNotify(this.reminders[0].title, this.reminders[0].detail);
@@ -2709,8 +2803,8 @@ function medEquipApp() {
       const list = this.currentComplaintList().filter(c => c.status !== 'Closed');
       const over = list.filter(c => this.isOverdue(c));
       if (over.length) r.push({ icon: 'fa-stopwatch', cls: 'bg-red-100 text-red-700', title: over.length + ' complaint(s) past TAT', detail: over.slice(0, 5).map(c => c.code + ' ' + c.equipment_name).join(', '),
-        action: () => this.isAdmin ? (this.setAdminTab('complaints'), this.cFilter = 'overdue') : (this.route = 'tech') });
-      if (this.isAdmin) {
+        action: () => this.isHub ? (this.setAdminTab('complaints'), this.cFilter = 'overdue') : (this.route = 'tech') });
+      if (this.isHub) {
         const un = list.filter(c => !c.assigned_to);
         const esc = this.needEscalation; if (esc.length) r.push({ icon: 'fa-arrow-up-right-dots', cls: 'bg-rose-100 text-rose-700', title: esc.length + ' complaint(s) need escalation', detail: 'More than ' + (Number(this.settings.escalation_after_hours) || 24) + 'h past TAT: ' + esc.slice(0, 5).map(c => c.code).join(', '), action: () => { this.setAdminTab('complaints'); this.cFilter = 'overdue'; } });
         if (un.length) r.push({ icon: 'fa-user-clock', cls: 'bg-orange-100 text-orange-700', title: un.length + ' complaint(s) not assigned', detail: un.slice(0, 5).map(c => c.code).join(', '), action: () => { this.setAdminTab('complaints'); this.cFilter = 'unassigned'; } });
@@ -2718,7 +2812,7 @@ function medEquipApp() {
         add(this.pmDue, 'fa-screwdriver-wrench', 'bg-sky-100 text-sky-700', 'equipment due for preventive maintenance', 'pm');
         add(this.calDue, 'fa-gauge-high', 'bg-purple-100 text-purple-700', 'equipment due for calibration', 'cal');
         add(this.contractDue, 'fa-file-contract', 'bg-indigo-100 text-indigo-700', 'AMC/CMC contract(s) expiring', 'contract');
-        if (this.activeAdmins < 3) r.push({ icon: 'fa-user-shield', cls: 'bg-red-100 text-red-700', title: 'Only ' + this.activeAdmins + ' active admin(s)', detail: 'A minimum of 3 admins is required', action: () => this.setAdminTab('admins') });
+        if (this.isAdmin && this.activeAdmins < 3) r.push({ icon: 'fa-user-shield', cls: 'bg-red-100 text-red-700', title: 'Only ' + this.activeAdmins + ' active admin(s)', detail: 'A minimum of 3 admins is required', action: () => this.setAdminTab('admins') });
       } else {
         const open = list.filter(c => !this.isOverdue(c));
         if (open.length) r.push({ icon: 'fa-list-check', cls: 'bg-indigo-100 text-indigo-700', title: open.length + ' active job(s) assigned to you', detail: open.slice(0, 5).map(c => c.code + ' ' + c.equipment_name).join(', '), action: () => { this.route = 'tech'; } });
@@ -2757,6 +2851,18 @@ function medEquipApp() {
     /* -------------------------------- computed -------------------------------- */
     get allTechnicians() { return this.users.filter(u => u.role === 'technician'); },
     get allAdmins() { return this.users.filter(u => u.role === 'admin'); },
+    get allDataUsers() { return this.users.filter(u => u.role === 'user'); },
+    get permLabels() { return Object.fromEntries(this.PERM_GROUPS.flatMap(g => g[2])); },
+    permList(u) { return Object.keys(u.perms || {}).filter(k => u.perms[k] && this.permLabels[k]); },
+    permGroupState(g) { const keys = g[2].map(p => p[0]), on = keys.filter(k => this.userForm.perms[k]).length; return on === 0 ? 'none' : on === keys.length ? 'all' : 'some'; },
+    togglePermGroup(g) { const v = this.permGroupState(g) !== 'all'; g[2].forEach(p => { this.userForm.perms[p[0]] = v; }); this.permDeps(); },
+    togglePerm(k) { this.userForm.perms[k] = !this.userForm.perms[k]; this.permDeps(k); },
+    applyPreset(keys) { const p = {}; keys.forEach(k => { p[k] = true; }); this.userForm.perms = p; },
+    // ticking "add/edit/delete" also needs "view" — tick it automatically
+    permDeps(k) {
+      const p = this.userForm.perms, need = { equip_view: ['equip_add', 'equip_edit', 'equip_delete', 'doc_add', 'doc_delete', 'qr_print'], complaint_view: ['complaint_edit', 'complaint_close', 'complaint_delete'], nabh_view: ['cal_add', 'condemn_add', 'record_delete', 'checklist_edit', 'audit_view'] };
+      Object.entries(need).forEach(([v, list]) => { if (list.some(x => p[x])) p[v] = true; });
+    },
     get technicians() { return this.allTechnicians.filter(u => u.active); },
     get activeAdmins() { return this.allAdmins.filter(u => u.active).length; },
     techStats(t) {
@@ -2775,9 +2881,16 @@ function medEquipApp() {
     get closedComplaints() { return this.complaints.filter(c => c.status === 'Closed'); },
     get avgClose() { const cl = this.closedComplaints.filter(c => c.closed_at); if (!cl.length) return ''; return this.fmtDur(cl.reduce((s, c) => s + (new Date(c.closed_at) - new Date(c.opened_at)), 0) / cl.length); },
     get tatCompliance() { const cl = this.closedComplaints.filter(c => c.closed_at); if (!cl.length) return null; return Math.round(100 * cl.filter(c => new Date(c.closed_at).getTime() <= this.dueAt(c)).length / cl.length); },
+    tabAllowed(t) {
+      const need = { equipment: 'equip_view', complaints: 'complaint_view', history: 'complaint_view', nabh: 'nabh_view', technicians: 'tech_view', qr: 'qr_print', settings: 'settings' }[t];
+      if (t === 'admins' || t === 'users') return this.isAdmin;
+      return !need || this.can(need);
+    },
+    get nabhTabs() { return this.NABH_TABS.filter(t => t[0] !== 'audit' || this.can('audit_view')); },
     get adminTabs() {
       return [['dashboard', 'Dashboard', 'fa-chart-pie'], ['equipment', 'Equipment', 'fa-stethoscope'], ['complaints', 'Complaints', 'fa-headset', () => this.complaintsBy('active').length],
-        ['nabh', 'NABH & PM', 'fa-clipboard-check', () => this.pmOverdue.length + this.calOverdue.length], ['technicians', 'Technicians', 'fa-user-gear'], ['admins', 'Admins', 'fa-user-shield'], ['qr', 'QR Labels', 'fa-qrcode'], ['settings', 'Settings', 'fa-sliders']];
+        ['nabh', 'NABH & PM', 'fa-clipboard-check', () => this.pmOverdue.length + this.calOverdue.length], ['technicians', 'Technicians', 'fa-user-gear'], ['admins', 'Admins', 'fa-user-shield'], ['users', 'Users', 'fa-users'], ['qr', 'QR Labels', 'fa-qrcode'], ['settings', 'Settings', 'fa-sliders']]
+        .filter(t => this.tabAllowed(t[0]));
     },
     get dashCards() {
       const cnt = s => this.equipment.filter(e => e.status === s).length;
@@ -2883,7 +2996,7 @@ function medEquipApp() {
     AUDIT_ENTITIES: { equipment: 'Equipment', complaints: 'Complaint', users: 'User', settings: 'Setting', documents: 'Document', pm_templates: 'PM checklist', pm_records: 'PM record', calibrations: 'Calibration', condemnations: 'Condemnation' },
     get appBase() { return this.qrBase || this.autoBaseUrl || ''; },
     async loadNabh() {
-      if (this.nabhLoading || !this.isAdmin) return; this.nabhLoading = true;
+      if (this.nabhLoading || !this.can('nabh_view')) return; this.nabhLoading = true;
       try { const d = await this.api('nabh_data', { p_token: this.token }); this.nabh = Object.assign({ pm: [], calibrations: [], condemnations: [], templates: {} }, d || {}); this.pmTemplates = this.nabh.templates || {}; this.nabhLoaded = true; }
       catch (e) {} finally { this.nabhLoading = false; }
     },
@@ -2937,7 +3050,7 @@ function medEquipApp() {
       try {
         const r = await this.api('pm_save', { p_token: this.token, p_data: { equipment_id: this.pmEquip.id, pm_date: f.pm_date, next_due: f.next_due, overall: f.overall, remarks: f.remarks, results: f.results, signature: this.sigData() } });
         this.pmDone = r; this.toast('PM saved for #' + this.pmEquip.id);
-        if (this.isAdmin) { this.refresh(true); this.loadNabh(); } else this.loadTechPM();
+        if (this.isHub) { this.refresh(true); this.loadNabh(); } else this.loadTechPM();
       } catch (e) {} finally { this.pmSaving = false; }
     },
     async loadTechPM() { try { this.techPM = await this.api('pm_list', { p_token: this.token }, { silent: true }) || []; } catch (e) {} },
@@ -3382,7 +3495,7 @@ function medEquipApp() {
         'Type: ' + (f.type || 'Not selected'),
         'Problem: ' + f.msg.trim(),
         'Name: ' + (f.name || '—') + (f.mobile ? ' · ' + f.mobile : ''),
-        'Logged in: ' + (this.session ? this.session.user.name + ' (' + (this.isAdmin ? 'Admin' : 'Technician') + ', ID ' + this.session.user.username + ')' : 'No'),
+        'Logged in: ' + (this.session ? this.session.user.name + ' (' + this.roleLabel(this.session.user.role) + ', ID ' + this.session.user.username + ')' : 'No'),
         'Page: ' + this.helpPageLabel(),
         'Device: ' + this.deviceLabel(),
         'Site: ' + location.origin + location.pathname,
@@ -3543,24 +3656,26 @@ function medEquipApp() {
 
     /* ---------------------------------- users ---------------------------------- */
     openUserModal(u, role) {
-      this.userForm = u ? { id: u.id, role: u.role, name: u.name, post: u.post, mobile: u.mobile, username: u.username, pin: '', active: u.active }
-                        : { id: '', role: role || 'technician', name: '', post: '', mobile: '', username: '', pin: '', active: true };
+      this.userForm = u ? { id: u.id, role: u.role, name: u.name, post: u.post, mobile: u.mobile, username: u.username, pin: '', active: u.active, perms: Object.assign({}, u.perms || {}) }
+                        : { id: '', role: role || 'technician', name: '', post: '', mobile: '', username: '', pin: '', active: true, perms: role === 'user' ? { equip_view: true, equip_add: true } : {} };
       this.showUser = true;
     },
     async saveUser() {
       const f = Object.assign({}, this.userForm); f.mobile = String(f.mobile || '').trim();
       if (f.role === 'technician' && !/^\d{10}$/.test(f.mobile)) return this.toast('A 10-digit mobile number is required for technicians (it is their Login ID).', 'warn');
       if (f.mobile && !/^\d{10}$/.test(f.mobile)) return this.toast(ERRORS.INVALID_MOBILE, 'warn');
+      if (f.role === 'user' && !Object.values(f.perms || {}).some(Boolean)) return this.toast('Tick at least one permission for this user.', 'warn');
+      if (f.role !== 'user') delete f.perms;
       if (!f.id) delete f.id;
       try {
         const u = await this.api('save_user', { p_token: this.token, p_data: f });
         const i = this.users.findIndex(x => x.id === u.id); if (i >= 0) this.users.splice(i, 1, u); else this.users.push(u);
         if (u.id === this.session.user.id) this.session.user = u;
-        this.showUser = false; this.toast((u.role === 'technician' ? 'Technician' : 'Admin') + ' saved · Login ID: ' + u.username); this.buildReminders();
+        this.showUser = false; this.toast(this.roleLabel(u.role) + ' saved · Login ID: ' + u.username); this.buildReminders();
       } catch (e) {}
     },
     async deleteUser(u) {
-      if (!confirm('Delete ' + (u.role === 'admin' ? 'admin' : 'technician') + ' "' + u.name + '"?')) return;
+      if (!confirm('Delete ' + this.roleLabel(u.role).toLowerCase() + ' "' + u.name + '"?')) return;
       try { await this.api('delete_user', { p_token: this.token, p_id: u.id }); this.users = this.users.filter(x => x.id !== u.id); this.refresh(true); this.toast('User deleted'); } catch (e) {}
     },
 
@@ -3635,7 +3750,7 @@ function medEquipApp() {
       const target = this.scanTarget; await this.closeScanner();
       if (target === 'complaint') { this.cForm.equipment_id = id; this.previewComplaintEquip(); } else if (target === 'pm') { this.pmForm.equipment_id = id; this.pmLoadEquip(); } else if (target === 'cal') { this.calForm.equipment_id = id; }
       else if (target === 'edit') { const e = this.equipment.find(x => x.id === id); if (e) this.openEditEquipment(e); else this.toast('No equipment #' + id + ' in ' + MOD.short + '.', 'warn'); }
-      else if (this.isAdmin && this.equipment.some(x => x.id === id)) { this.viewPublic(id); }
+      else if (this.isHub && this.equipment.some(x => x.id === id)) { this.viewPublic(id); }
       else this.viewPublic(id);
     },
 
@@ -3681,6 +3796,7 @@ function medEquipApp() {
     },
     printUsers(role) {
       const list = this.users.filter(u => u.role === role);
+      if (role === 'user') return this.openPrintWindow('Users', this.table([['Name', u => u.name], ['Post', u => u.post], ['Login ID', u => u.username], ['Mobile', u => u.mobile], ['Status', u => u.active ? 'Active' : 'Disabled'], ['Permissions', u => this.permList(u).map(k => this.permLabels[k]).join(', ')]], list));
       const cols = role === 'technician'
         ? [['Name', u => u.name], ['Post', u => u.post], ['Mobile / Login ID', u => u.mobile], ['Status', u => u.active ? 'Active' : 'Disabled'], ['Active jobs', u => this.techStats(u).active], ['Overdue', u => this.techStats(u).overdue], ['Closed', u => this.techStats(u).closed], ['Avg time', u => this.techStats(u).avg || '—']]
         : [['Name', u => u.name], ['Post', u => u.post], ['Login ID', u => u.username], ['Mobile', u => u.mobile], ['Status', u => u.active ? 'Active' : 'Disabled']];

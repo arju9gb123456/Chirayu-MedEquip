@@ -33,6 +33,16 @@ One project, one Supabase database, **separate link + separate login + separate 
 - **IT details** — asset tag, user, IP, MAC, OS, configuration, purchase, licence key… Fields marked 🔒 (Settings → QR) never leave the server on the public QR page.
 - **IT complaint types** — PC, printer, CCTV, NVR, network, HIS, email, biometric, EPABX… with sub-issues.
 
+## Roles (Biomedical & IT)
+| Role | Login | Access |
+|---|---|---|
+| **Admin** | username + PIN | Everything (min. 3 active admins) |
+| **User** | username + PIN | Data entry — **only the permissions the admin ticks** in *Admin Hub → Users* (e.g. view + add equipment, but no delete / settings). Presets: Data entry, Data entry + edit, View only, Complaint desk |
+| **Technician** | mobile + PIN | My Jobs — assigned complaints, work notes, PM |
+
+User permissions are stored in `*_users.perms` and checked inside every database function (`{P}__can`), so hiding a button is never the only protection.
+Users can never create or edit admins, users or technicians.
+
 ## Security
 RLS on every table with no public policies; all reads/writes go through `SECURITY DEFINER` functions that check a session token.
 PINs/passwords are bcrypt-hashed; 5 wrong attempts lock the account. The master opens a module through a hidden
