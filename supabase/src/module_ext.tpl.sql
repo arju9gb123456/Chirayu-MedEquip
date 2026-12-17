@@ -71,9 +71,11 @@ begin
      and (lower(username) = uname or (role = 'technician' and mobile = trim(p_username)))
    order by (lower(username) = uname) desc limit 1;
   if not found or not u.active then
+    perform public.{P}__log_session(u, 'login_failed', case when not found then 'Unknown login ID: ' || left(trim(coalesce(p_username,'')), 60) else 'Account disabled' end);
     return jsonb_build_object('error','INVALID_LOGIN');
   end if;
   if u.locked_until is not null and u.locked_until > now() then
+    perform public.{P}__log_session(u, 'login_failed', 'Account locked (too many wrong PINs)');
     return jsonb_build_object('error','LOCKED');
   end if;
   if u.pin_hash <> extensions.crypt(coalesce(p_pin,''), u.pin_hash) then
@@ -81,9 +83,12 @@ begin
        set failed_attempts = failed_attempts + 1,
            locked_until = case when failed_attempts + 1 >= 5 then now() + interval '10 minutes' end
      where id = u.id;
+    perform public.{P}__log_session(u, 'login_failed', 'Wrong PIN (attempt ' || (u.failed_attempts + 1) || ' of 5)');
     return jsonb_build_object('error','INVALID_LOGIN');
   end if;
-  update public.{P}_users set failed_attempts = 0, locked_until = null where id = u.id;
+  update public.{P}_users set failed_attempts = 0, locked_until = null, last_login_at = now(), last_seen_at = now()
+   where id = u.id returning * into u;
+  perform public.{P}__log_session(u, 'login', 'Logged in');
   insert into public.{P}_sessions(user_id) values (u.id) returning token into t;
   return jsonb_build_object('token', t, 'user', public.{P}__user_json(u));
 end $$;

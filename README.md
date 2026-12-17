@@ -43,6 +43,12 @@ One project, one Supabase database, **separate link + separate login + separate 
 User permissions are stored in `*_users.perms` and checked inside every database function (`{P}__can`), so hiding a button is never the only protection.
 Users can never create or edit admins, users or technicians.
 
+## Activity log (Admin Hub → Activity Log)
+Every login, logout, failed login, add, edit and delete is written by the database (trigger + login function) with the person's
+user ID, login ID, role and time; edits store each changed field as old → new. Filter by person, record type, action, dates or text,
+see today's person-wise summary, print or export to Excel. Each Admin / User / Technician card shows the last login and an Activity
+button. Admins see it always; a User only with the *View activity log* permission. Entries cannot be edited or deleted from the app.
+
 ## Security
 RLS on every table with no public policies; all reads/writes go through `SECURITY DEFINER` functions that check a session token.
 PINs/passwords are bcrypt-hashed; 5 wrong attempts lock the account. The master opens a module through a hidden

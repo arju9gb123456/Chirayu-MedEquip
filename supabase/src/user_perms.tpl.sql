@@ -8,6 +8,8 @@
 -- =====================================================================
 
 alter table public.{P}_users add column if not exists perms jsonb not null default '{}'::jsonb;
+alter table public.{P}_users add column if not exists last_login_at timestamptz;
+alter table public.{P}_users add column if not exists last_seen_at  timestamptz;
 alter table public.{P}_users drop constraint if exists {P}_users_role_check;
 alter table public.{P}_users add constraint {P}_users_role_check
   check (role in ('admin','technician','user'));
@@ -33,6 +35,7 @@ returns jsonb language sql immutable set search_path = public as $$
   select jsonb_build_object('id',u.id,'role',u.role,'name',u.name,'post',u.post,
                             'mobile',u.mobile,'username',u.username,'active',u.active,
                             'created_at',u.created_at,
+                            'last_login_at',u.last_login_at,'last_seen_at',u.last_seen_at,
                             'perms', case when u.role = 'user' then u.perms else '{}'::jsonb end);
 $$;
 
@@ -65,8 +68,13 @@ begin
     raise exception 'FORBIDDEN';
   end if;
   update public.{P}_sessions set expires_at = now() + interval '12 hours' where token = p_token;
+  if u.last_seen_at is null or u.last_seen_at < now() - interval '2 minutes' then
+    update public.{P}_users set last_seen_at = now() where id = u.id;      -- not audited (skipped field)
+  end if;
   perform set_config('{P}.user', u.name, true);
   perform set_config('{P}.role', u.role, true);
+  perform set_config('{P}.uid', u.id::text, true);
+  perform set_config('{P}.uname', u.username, true);
   return u;
 end $$;
 

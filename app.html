@@ -952,31 +952,6 @@
     </div>
 
     <!-- Audit -->
-    <div x-show="nabhTab==='audit'" class="card overflow-hidden">
-      <div class="p-3 sm:p-4 border-b grid grid-cols-2 sm:flex sm:flex-wrap gap-2 items-center">
-        <div class="relative col-span-2 sm:flex-1 sm:min-w-[200px]"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i><input type="text" x-model="auditSearch" placeholder="Search user, record, field…" class="inp pl-8"></div>
-        <button class="btn btn-soft" @click="loadAudit(true)"><i class="fa-solid fa-rotate"></i>Refresh</button>
-        <button class="btn btn-soft" @click="printAudit()"><i class="fa-solid fa-print"></i>Print</button>
-        <button class="btn btn-soft col-span-2 sm:col-span-1" @click="exportAuditExcel()"><i class="fa-solid fa-file-excel text-emerald-600"></i>Excel</button>
-      </div>
-      <div class="divide-y max-h-[620px] overflow-y-auto">
-        <template x-for="a in auditFiltered" :key="'a'+a.id">
-          <div class="px-4 py-2.5 text-xs flex gap-3">
-            <div class="w-28 shrink-0 text-gray-500" x-text="fmtDT(a.at)"></div>
-            <div class="flex-1 min-w-0">
-              <div><span class="pill mr-1" :class="auditClass(a)" x-text="a.action"></span><b x-text="AUDIT_ENTITIES[a.entity] || a.entity"></b> <span class="text-gray-700" x-text="a.summary"></span></div>
-              <div class="text-gray-500 mt-0.5 break-words" x-text="auditText(a)"></div>
-            </div>
-            <div class="w-28 shrink-0 text-right"><div class="font-semibold" x-text="a.user_name"></div><div class="text-gray-400" x-text="a.user_role"></div></div>
-          </div>
-        </template>
-        <div x-show="!auditFiltered.length && !auditLoading" class="p-10 text-center text-gray-400 text-sm">No activity recorded yet.</div>
-      </div>
-      <div class="px-4 py-2.5 bg-slate-50 border-t flex items-center justify-between text-xs text-gray-500">
-        <span>Every add, edit and delete is recorded automatically with the user's name and time. Entries cannot be edited.</span>
-        <button x-show="auditMore" class="btn btn-soft btn-sm" @click="loadAudit(false)" :disabled="auditLoading">Load more</button>
-      </div>
-    </div>
   </div>
 
   <!-- ---------------- TECHNICIANS ---------------- -->
@@ -1001,6 +976,7 @@
               <div class="flex items-center gap-2"><h4 class="font-bold truncate" x-text="t.name"></h4><span class="pill" :class="t.active ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-600'" x-text="t.active ? 'Active' : 'Disabled'"></span></div>
               <div class="text-xs text-gray-500" x-text="t.post || 'Technician'"></div>
               <a :href="'tel:' + t.mobile" class="text-xs font-mono text-brand-700 hover:underline"><i class="fa-solid fa-mobile-screen mr-1"></i><span x-text="t.mobile"></span></a>
+              <div class="text-[11px] mt-1"><i class="fa-solid fa-clock mr-1 text-gray-400"></i><span class="text-gray-500">Last login: </span><span class="font-semibold" :class="t.last_login_at ? 'text-gray-700' : 'text-gray-400'" x-text="fmtAgo(t.last_login_at)"></span><span x-show="t.last_seen_at" class="text-gray-400" x-text="' · active ' + fmtAgo(t.last_seen_at)"></span></div>
             </div>
           </div>
           <div class="grid grid-cols-4 gap-2 mt-4 text-center">
@@ -1011,6 +987,7 @@
           </div>
           <div class="flex gap-2 mt-3">
             <button class="btn btn-soft btn-sm flex-1" @click="cTech = t.id; cFilter='all'; setAdminTab('complaints')"><i class="fa-solid fa-list-check"></i>View Jobs</button>
+            <button class="btn btn-soft btn-sm btn-icon" x-show="can('audit_view')" @click="openActivityFor(t)" title="Activity log"><i class="fa-solid fa-user-clock text-sky-600"></i></button>
             <button class="btn btn-soft btn-sm btn-icon" x-show="isAdmin" @click="openUserModal(t)" title="Edit / reset PIN"><i class="fa-solid fa-pen"></i></button>
             <button class="btn btn-danger btn-sm btn-icon" x-show="isAdmin" @click="deleteUser(t)" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
           </div>
@@ -1046,10 +1023,12 @@
               <div class="text-xs text-gray-500" x-text="a.post || 'Administrator'"></div>
               <div class="text-xs mt-1"><i class="fa-solid fa-id-badge mr-1 text-gray-400"></i>Login ID: <span class="font-mono font-bold" x-text="a.username"></span></div>
               <div x-show="a.mobile" class="text-xs"><i class="fa-solid fa-mobile-screen mr-1 text-gray-400"></i><span class="font-mono" x-text="a.mobile"></span></div>
+              <div class="text-[11px] mt-1"><i class="fa-solid fa-clock mr-1 text-gray-400"></i><span class="text-gray-500">Last login: </span><span class="font-semibold" :class="a.last_login_at ? 'text-gray-700' : 'text-gray-400'" x-text="fmtAgo(a.last_login_at)"></span><span x-show="a.last_seen_at" class="text-gray-400" x-text="' · active ' + fmtAgo(a.last_seen_at)"></span></div>
             </div>
           </div>
           <div class="flex gap-2 mt-4">
             <button class="btn btn-soft btn-sm flex-1" @click="openUserModal(a)"><i class="fa-solid fa-pen"></i>Edit / Reset PIN</button>
+            <button class="btn btn-soft btn-sm btn-icon" x-show="can('audit_view')" @click="openActivityFor(a)" title="Activity log"><i class="fa-solid fa-user-clock text-sky-600"></i></button>
             <button class="btn btn-danger btn-sm btn-icon" @click="deleteUser(a)" :disabled="!!session && a.id===session.user.id" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
           </div>
         </div>
@@ -1093,6 +1072,7 @@
               <div class="flex items-center gap-2 flex-wrap"><h4 class="font-bold truncate" x-text="u.name"></h4><span class="pill" :class="u.active ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-600'" x-text="u.active ? 'Active' : 'Disabled'"></span></div>
               <div class="text-xs text-gray-500" x-text="u.post || 'User'"></div>
               <div class="text-xs mt-1"><i class="fa-solid fa-id-badge mr-1 text-gray-400"></i>Login ID: <span class="font-mono font-bold" x-text="u.username"></span></div>
+              <div class="text-[11px] mt-1"><i class="fa-solid fa-clock mr-1 text-gray-400"></i><span class="text-gray-500">Last login: </span><span class="font-semibold" :class="u.last_login_at ? 'text-gray-700' : 'text-gray-400'" x-text="fmtAgo(u.last_login_at)"></span><span x-show="u.last_seen_at" class="text-gray-400" x-text="' · active ' + fmtAgo(u.last_seen_at)"></span></div>
             </div>
           </div>
           <div class="mt-3 flex-1">
@@ -1104,12 +1084,109 @@
           </div>
           <div class="flex gap-2 mt-4">
             <button class="btn btn-soft btn-sm flex-1" @click="openUserModal(u)"><i class="fa-solid fa-user-lock"></i>Permissions / Reset PIN</button>
+            <button class="btn btn-soft btn-sm btn-icon" x-show="can('audit_view')" @click="openActivityFor(u)" title="Activity log"><i class="fa-solid fa-user-clock text-sky-600"></i></button>
             <button class="btn btn-danger btn-sm btn-icon" @click="deleteUser(u)" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
           </div>
         </div>
       </template>
     </div>
     <div x-show="allDataUsers.length===0" class="card p-10 text-center text-gray-400"><i class="fa-solid fa-users text-3xl mb-2 block"></i>No users yet. Add a user for data entry and tick exactly what they are allowed to do.</div>
+  </div>
+
+  <!-- ---------------- ACTIVITY LOG ---------------- -->
+  <div x-show="adminTab==='activity'" class="space-y-4 fade-up">
+    <div class="card p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center gap-3 justify-between">
+      <div class="flex items-center gap-3">
+        <span class="w-11 h-11 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-lg"><i class="fa-solid fa-user-clock"></i></span>
+        <div><h3 class="font-extrabold">Activity Log</h3>
+          <p class="text-xs text-gray-500">Every login, add, edit and delete — <strong>who</strong> did it, <strong>when</strong> and <strong>what changed</strong> (old → new). Recorded by the server, nobody can edit it.</p></div>
+      </div>
+      <div class="flex gap-2">
+        <button class="btn btn-soft" @click="loadActivity(true); loadActStats()"><i class="fa-solid fa-rotate" :class="actLoading && 'fa-spin'"></i>Refresh</button>
+        <button class="btn btn-soft" @click="printActivity()"><i class="fa-solid fa-print"></i>Print</button>
+        <button class="btn btn-soft" @click="exportActivityExcel()"><i class="fa-solid fa-file-excel text-emerald-600"></i>Excel</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3" x-show="actStats">
+      <button class="card lift p-3.5 text-left" @click="actF.action='insert'; actF.from=dayStr(0); actF.to=dayStr(0); actF.user_id=''; loadActivity(true)"><div class="text-[11px] font-bold text-gray-500 uppercase">Changes today</div><div class="text-2xl font-extrabold text-amber-600" x-text="actStats?.changes ?? 0"></div></button>
+      <button class="card lift p-3.5 text-left" @click="actF.action='login'; actF.from=dayStr(0); actF.to=dayStr(0); actF.user_id=''; loadActivity(true)"><div class="text-[11px] font-bold text-gray-500 uppercase">Logins today</div><div class="text-2xl font-extrabold text-sky-600" x-text="actStats?.logins ?? 0"></div></button>
+      <button class="card lift p-3.5 text-left" @click="actF.action='login_failed'; actF.from=dayStr(0); actF.to=dayStr(0); actF.user_id=''; loadActivity(true)"><div class="text-[11px] font-bold text-gray-500 uppercase">Failed logins</div><div class="text-2xl font-extrabold" :class="actStats?.failed ? 'text-red-600' : 'text-gray-400'" x-text="actStats?.failed ?? 0"></div></button>
+      <button class="card lift p-3.5 text-left" @click="actF.action='delete'; actF.from=dayStr(0); actF.to=dayStr(0); actF.user_id=''; loadActivity(true)"><div class="text-[11px] font-bold text-gray-500 uppercase">Deletes today</div><div class="text-2xl font-extrabold" :class="actStats?.deletes ? 'text-red-600' : 'text-gray-400'" x-text="actStats?.deletes ?? 0"></div></button>
+      <div class="card p-3.5 col-span-2 sm:col-span-1"><div class="text-[11px] font-bold text-gray-500 uppercase">Active people today</div><div class="text-2xl font-extrabold text-brand-700" x-text="actStats?.active_users ?? 0"></div></div>
+    </div>
+
+    <div class="card p-3 sm:p-4" x-show="actStats && actStats.people && actStats.people.length">
+      <div class="text-xs font-bold text-gray-600 mb-2"><i class="fa-solid fa-people-group mr-1 text-brand-600"></i>Today, person-wise <span class="font-normal text-gray-400">— click a person to see only their work</span></div>
+      <div class="flex flex-wrap gap-2">
+        <template x-for="p in (actStats?.people || [])" :key="(p.user_id || '') + p.user_name">
+          <button class="flex items-center gap-2 border rounded-xl pl-1.5 pr-3 py-1.5 hover:bg-slate-50 transition text-left" :class="actF.user_id && actF.user_id===p.user_id && 'ring-2 ring-brand-500'" @click="actF.user_id = p.user_id || ''; actF.action=''; actF.from=dayStr(0); actF.to=dayStr(0); loadActivity(true)">
+            <span class="w-8 h-8 rounded-full text-xs font-bold flex items-center justify-center" :class="roleClass(p.user_role)" x-text="initials(p.user_name)"></span>
+            <span><span class="block text-xs font-bold" x-text="p.user_name"></span><span class="block text-[10.5px] text-gray-500" x-text="p.changes + ' change(s) · ' + p.logins + ' login · last ' + fmtAgo(p.last_at)"></span></span>
+            <span x-show="p.deletes" class="pill bg-red-100 text-red-700 !text-[10px]" x-text="p.deletes + ' del'"></span>
+          </button>
+        </template>
+      </div>
+    </div>
+
+    <div class="card overflow-hidden">
+      <div class="p-3 sm:p-4 border-b space-y-2">
+        <div class="grid grid-cols-2 lg:grid-cols-6 gap-2">
+          <select x-model="actF.user_id" @change="loadActivity(true)" class="inp col-span-2 lg:col-span-1" aria-label="Person"><option value="">All people</option><template x-for="u in actUsers" :key="u.id"><option :value="u.id" :selected="u.id===actF.user_id" x-text="u.name + ' (' + roleLabel(u.role) + ')'"></option></template></select>
+          <select x-model="actF.entity" @change="loadActivity(true)" class="inp" aria-label="Record type"><option value="">All records</option><template x-for="(v, k) in AUDIT_ENTITIES" :key="k"><option :value="k" :selected="k===actF.entity" x-text="v"></option></template></select>
+          <select x-model="actF.action" @change="loadActivity(true)" class="inp" aria-label="Action"><template x-for="o in ACT_ACTIONS" :key="o[0]"><option :value="o[0]" :selected="o[0]===actF.action" x-text="o[1]"></option></template></select>
+          <input type="date" x-model="actF.from" @change="loadActivity(true)" class="inp" aria-label="From date">
+          <input type="date" x-model="actF.to" @change="loadActivity(true)" class="inp" aria-label="To date">
+          <div class="relative col-span-2 lg:col-span-1"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i><input type="text" x-model="actF.q" @input.debounce.500ms="loadActivity(true)" placeholder="Search ID, name, field…" class="inp pl-8"></div>
+        </div>
+        <div class="flex flex-wrap gap-1.5 items-center">
+          <button class="btn btn-soft btn-sm" @click="actRange(0)">Today</button>
+          <button class="btn btn-soft btn-sm" @click="actRange(6)">7 days</button>
+          <button class="btn btn-soft btn-sm" @click="actRange(29)">30 days</button>
+          <button class="btn btn-soft btn-sm" @click="actRange(null)">All time</button>
+          <button x-show="actFiltered" class="btn btn-soft btn-sm !text-red-700" @click="actResetFilters()"><i class="fa-solid fa-xmark"></i>Clear filters</button>
+          <span class="ml-auto text-xs text-gray-500" x-text="actList.length + (actMore ? '+' : '') + ' entries'"></span>
+        </div>
+      </div>
+      <div class="divide-y max-h-[680px] overflow-y-auto">
+        <template x-for="a in actList" :key="'act'+a.id">
+          <div class="px-3 sm:px-4 py-2.5 hover:bg-slate-50/70">
+            <div class="flex gap-3 items-start cursor-pointer" @click="actOpen[a.id] = !actOpen[a.id]">
+              <span class="w-9 h-9 shrink-0 rounded-full text-xs font-bold flex items-center justify-center" :class="roleClass(a.user_role)" x-text="a.user_role==='public' ? 'P' : initials(a.user_name)"></span>
+              <div class="flex-1 min-w-0">
+                <div class="text-sm flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                  <b x-text="a.user_name"></b>
+                  <span class="pill !text-[10px] !py-0" :class="roleClass(a.user_role)" x-text="a.user_role==='public' ? 'Public' : roleLabel(a.user_role)"></span>
+                  <span x-show="a.username" class="font-mono text-[11px] text-gray-400" x-text="a.username"></span>
+                </div>
+                <div class="text-[13px] mt-0.5"><span class="pill mr-1 !text-[10.5px]" :class="actClass(a)"><i class="fa-solid mr-1" :class="actIcon(a)"></i><span x-text="actVerb(a)"></span></span><span class="text-gray-800" x-text="actTitle(a)"></span></div>
+                <div x-show="actShort(a) && !actOpen[a.id]" class="text-[11.5px] text-gray-500 mt-0.5 truncate" x-text="actShort(a)"></div>
+              </div>
+              <div class="text-right shrink-0"><div class="text-[11.5px] font-semibold text-gray-700" x-text="fmtDT(a.at)"></div><div class="text-[10.5px] text-gray-400" x-text="fmtAgo(a.at)"></div>
+                <i x-show="actRows(a).length" class="fa-solid text-[10px] text-gray-400 mt-1" :class="actOpen[a.id] ? 'fa-chevron-up' : 'fa-chevron-down'"></i></div>
+            </div>
+            <div x-show="actOpen[a.id] && actRows(a).length" x-cloak class="mt-2 ml-12 border rounded-lg overflow-hidden">
+              <table class="w-full text-[11.5px]">
+                <thead class="bg-slate-50 text-gray-500"><tr><th class="text-left px-2 py-1 w-1/4">Field</th><th x-show="a.action==='update'" class="text-left px-2 py-1">Old value</th><th class="text-left px-2 py-1" x-text="a.action==='update' ? 'New value' : 'Value'"></th></tr></thead>
+                <tbody>
+                  <template x-for="r in actRows(a)" :key="r.k">
+                    <tr class="border-t align-top"><td class="px-2 py-1 font-semibold capitalize" x-text="r.k"></td>
+                      <td x-show="a.action==='update'" class="px-2 py-1 text-red-700 line-through decoration-red-300 break-all" x-text="r.o"></td>
+                      <td class="px-2 py-1 break-all" :class="a.action==='delete' ? 'text-red-700' : 'text-emerald-700'" x-text="r.n"></td></tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </template>
+        <div x-show="actLoading && !actList.length" class="p-10 text-center text-gray-400 text-sm"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Loading…</div>
+        <div x-show="!actList.length && !actLoading" class="p-10 text-center text-gray-400 text-sm"><i class="fa-regular fa-folder-open text-2xl block mb-2"></i>No activity for these filters.</div>
+      </div>
+      <div class="px-4 py-2.5 bg-slate-50 border-t flex items-center justify-between gap-2 text-xs text-gray-500">
+        <span><i class="fa-solid fa-lock mr-1"></i>Click an entry to see exactly which fields changed.</span>
+        <button x-show="actMore" class="btn btn-soft btn-sm" @click="loadActivity(false)" :disabled="actLoading">Load more</button>
+      </div>
+    </div>
   </div>
 
   <!-- ---------------- QR LABELS ---------------- -->
@@ -2375,7 +2452,8 @@ const LocalDB = (() => {
   }
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || seed(); } catch (e) { return seed(); } }
   function save(db) { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { fail('STORAGE_FULL'); } }
-  const userJson = u => ({ id:u.id, role:u.role, name:u.name, post:u.post, mobile:u.mobile, username:u.username, active:u.active, created_at:u.created_at, perms: u.role === 'user' ? (u.perms || {}) : {} });
+  const userJson = u => ({ id:u.id, role:u.role, name:u.name, post:u.post, mobile:u.mobile, username:u.username, active:u.active, created_at:u.created_at, perms: u.role === 'user' ? (u.perms || {}) : {}, last_login_at: u.last_login_at || null, last_seen_at: u.last_seen_at || null });
+  function logSession(db, u, action, summary) { db.audit = db.audit || []; db.auditSeq = (db.auditSeq || 0) + 1; db.audit.push({ id: db.auditSeq, at: nowISO(), user_id: u ? u.id : null, username: u ? u.username : '', user_name: u ? u.name : 'Unknown', user_role: u ? u.role : 'unknown', action, entity: 'session', entity_id: u ? u.id : '', summary, changes: {} }); }
   const PERM_KEYS = ['equip_view','equip_add','equip_edit','equip_delete','doc_add','doc_delete','qr_print','complaint_view','complaint_edit','complaint_close','complaint_delete','nabh_view','pm_add','cal_add','condemn_add','record_delete','checklist_edit','audit_view','tech_view','settings'];
   const cleanPerms = p => Object.fromEntries(PERM_KEYS.filter(k => p && p[k] === true).map(k => [k, true]));
   const can = (u, p) => u.role === 'admin' || (u.role === 'user' && String(p).split('|').some(k => (u.perms || {})[k.trim()] === true));
@@ -2399,10 +2477,11 @@ const LocalDB = (() => {
     login({ p_username, p_pin }) {
       const db = load(); const raw = String(p_username || '').trim(); const un = raw.toLowerCase();
       const u = db.users.find(x => x.username.toLowerCase() === un) || db.users.find(x => x.role === 'technician' && x.mobile === raw);
-      if (!u || !u.active || u.pin !== p_pin) return { error: 'INVALID_LOGIN' };
+      if (!u || !u.active || u.pin !== p_pin) { logSession(db, u, 'login_failed', !u ? 'Unknown login ID: ' + raw.slice(0, 60) : !u.active ? 'Account disabled' : 'Wrong PIN'); save(db); return { error: 'INVALID_LOGIN' }; }
+      u.last_login_at = u.last_seen_at = nowISO(); logSession(db, u, 'login', 'Logged in');
       const t = uid(); db.sessions[t] = u.id; save(db); return { token: t, user: userJson(u) };
     },
-    logout({ p_token }) { const db = load(); delete db.sessions[p_token]; save(db); return null; },
+    logout({ p_token }) { const db = load(); const u = db.users.find(x => x.id === db.sessions[p_token]); if (u) logSession(db, u, 'logout', 'Logged out'); delete db.sessions[p_token]; save(db); return null; },
     me({ p_token }) { try { return userJson(auth(load(), p_token)); } catch (e) { return null; } },
     change_pin({ p_token, p_old, p_new }) { const db = load(); const u = auth(db, p_token); if (u.pin !== p_old) fail('WRONG_OLD_PIN'); if (String(p_new || '').length < 4) fail('PIN_TOO_SHORT'); u.pin = p_new; save(db); return null; },
     get_equipment({ p_id }) {
@@ -2553,6 +2632,19 @@ const LocalDB = (() => {
       return { pm: this.pm_list({ p_token }), calibrations: (db.cal || []).slice().sort((a, b) => b.cal_date.localeCompare(a.cal_date)).map(c => Object.assign({}, c, { equipment_name: eq(c.equipment_id).name, department: eq(c.equipment_id).department })),
         condemnations: (db.condemn || []).slice().sort((a, b) => b.proposed_at.localeCompare(a.proposed_at)).map(c => Object.assign({}, c, { equipment: noImg(eq(c.equipment_id)) })), templates: this.pm_templates({ p_token }) };
     },
+    activity_list({ p_token, p_f, p_before, p_limit }) {
+      const db = load(); auth(db, p_token, 'audit_view'); const f = p_f || {}; const who = f.user_id && db.users.find(x => x.id === f.user_id); const q = String(f.q || '').toLowerCase().trim();
+      return (db.audit || []).filter(a => (!p_before || a.id < p_before) && (!f.user_id || a.user_id === f.user_id || (!a.user_id && who && a.user_name === who.name)) && (!f.entity || a.entity === f.entity)
+        && (!f.action || a.action === f.action) && (!f.from || a.at >= f.from) && (!f.to || a.at < f.to)
+        && (!q || [a.user_name, a.username, a.summary, a.entity_id, JSON.stringify(a.changes || {})].join(' ').toLowerCase().includes(q))).sort((a, b) => b.id - a.id).slice(0, p_limit || 200);
+    },
+    activity_stats({ p_token, p_since }) {
+      const db = load(); auth(db, p_token, 'audit_view'); const L = (db.audit || []).filter(a => a.at >= p_since); const real = L.filter(a => !['public', 'unknown'].includes(a.user_role)); const people = {};
+      real.forEach(a => { const k = a.user_id || a.user_name; const p = people[k] = people[k] || { user_id: a.user_id, user_name: a.user_name, user_role: a.user_role, changes: 0, logins: 0, deletes: 0, last_at: a.at };
+        if (a.entity !== 'session') p.changes++; if (a.action === 'login') p.logins++; if (a.action === 'delete') p.deletes++; if (a.at > p.last_at) p.last_at = a.at; });
+      return { changes: L.filter(a => a.entity !== 'session').length, logins: L.filter(a => a.action === 'login').length, failed: L.filter(a => a.action === 'login_failed').length, deletes: L.filter(a => a.action === 'delete').length,
+        active_users: Object.keys(people).length, people: Object.values(people).sort((a, b) => b.last_at.localeCompare(a.last_at)) };
+    },
     audit_list({ p_token, p_before, p_limit }) { const db = load(); auth(db, p_token, 'audit_view'); return (db.audit || []).filter(a => !p_before || a.id < p_before).sort((a, b) => b.id - a.id).slice(0, p_limit || 200); }
   };
   const AUD = { save_equipment: ['save', 'equipment'], delete_equipment: ['delete', 'equipment'], submit_complaint: ['insert', 'complaints'], save_complaint: ['update', 'complaints'], close_complaint: ['close', 'complaints'], delete_complaint: ['delete', 'complaints'],
@@ -2562,14 +2654,24 @@ const LocalDB = (() => {
   Object.keys(AUD).forEach(fn => {
     const orig = api[fn];
     api[fn] = function (args) {
+      const COLL = { save_equipment: 'equipment', save_complaint: 'complaints', save_user: 'users', condemn_save: 'condemn' };
+      const pid = args.p_data && args.p_data.id; let prev = null;
+      if (COLL[fn] && pid) { try { prev = JSON.parse(JSON.stringify((load()[COLL[fn]] || []).find(x => x.id === pid) || null)); } catch (e) {} }
       const res = orig.call(api, args);
       try {
         const db = load(); const u = args.p_token && db.users.find(x => x.id === db.sessions[args.p_token]);
         const src = args.p_data && typeof args.p_data === 'object' ? args.p_data : Object.fromEntries(Object.entries(args).filter(([k]) => !/^p_(token|data|photo|file_data)$/.test(k)));
         const changes = {}; Object.entries(src).forEach(([k, v]) => { if (!BIG.includes(k)) changes[k.replace(/^p_/, '')] = typeof v === 'string' ? v.slice(0, 200) : v; });
         const r = res && typeof res === 'object' ? res : {};
+        let action = AUD[fn][0];
+        if (COLL[fn]) {
+          const now = (db[COLL[fn]] || []).find(x => x.id === (r.id || pid)) || r, skip = BIG.concat(['updated_at', 'edit_log']);
+          if (prev) { action = 'update'; for (const k in changes) delete changes[k];
+            new Set([...Object.keys(prev), ...Object.keys(now)]).forEach(k => { if (!skip.includes(k) && JSON.stringify(prev[k] ?? '') !== JSON.stringify(now[k] ?? '')) changes[k] = [prev[k] ?? null, now[k] ?? null]; }); }
+          else action = 'insert';
+        }
         db.audit = db.audit || []; db.auditSeq = (db.auditSeq || 0) + 1;
-        db.audit.push({ id: db.auditSeq, at: nowISO(), user_name: u ? u.name : 'Public', user_role: u ? u.role : 'public', action: AUD[fn][0], entity: AUD[fn][1], entity_id: String(r.id || args.p_id || ''), summary: String(r.code || r.name || r.file_name || r.equipment_id || src.name || src.category || args.p_category || args.p_code || '').slice(0, 200), changes });
+        db.audit.push({ id: db.auditSeq, at: nowISO(), user_id: u ? u.id : null, username: u ? u.username : '', user_name: u ? u.name : 'Public', user_role: u ? u.role : 'public', action, entity: AUD[fn][1], entity_id: String(r.id || args.p_id || ''), summary: String(r.code || r.name || r.file_name || r.equipment_id || src.name || src.category || args.p_category || args.p_code || '').slice(0, 200), changes });
         if (db.audit.length > 3000) db.audit = db.audit.slice(-3000);
         save(db);
       } catch (e) {}
@@ -2607,7 +2709,7 @@ function medEquipApp() {
     PERM_GROUPS: [
       ['Equipment', 'fa-stethoscope', [['equip_view', 'View equipment list'], ['equip_add', 'Add / register equipment & Import Excel'], ['equip_edit', 'Edit equipment details'], ['equip_delete', 'Delete equipment'], ['doc_add', 'Upload documents (invoice, AMC…)'], ['doc_delete', 'Delete documents'], ['qr_print', 'Print QR labels']]],
       ['Complaints', 'fa-headset', [['complaint_view', 'View complaints & history'], ['complaint_edit', 'Assign technician / edit complaint'], ['complaint_close', 'Close complaints'], ['complaint_delete', 'Delete complaints']]],
-      ['NABH & PM', 'fa-clipboard-check', [['nabh_view', 'View PM, calibration & condemnation'], ['pm_add', 'Do PM (checklist)'], ['cal_add', 'Add calibration'], ['condemn_add', 'Condemnation proposal'], ['record_delete', 'Delete PM / calibration records'], ['checklist_edit', 'Edit PM checklists'], ['audit_view', 'View audit log']]],
+      ['NABH & PM', 'fa-clipboard-check', [['nabh_view', 'View PM, calibration & condemnation'], ['pm_add', 'Do PM (checklist)'], ['cal_add', 'Add calibration'], ['condemn_add', 'Condemnation proposal'], ['record_delete', 'Delete PM / calibration records'], ['checklist_edit', 'Edit PM checklists'], ['audit_view', 'View activity log (who did what)']]],
       ['Other', 'fa-sliders', [['tech_view', 'View technicians'], ['settings', 'Change settings']]]
     ],
     PERM_PRESETS: [['Data entry', 'fa-keyboard', ['equip_view', 'equip_add', 'doc_add']], ['Data entry + edit', 'fa-pen-to-square', ['equip_view', 'equip_add', 'equip_edit', 'doc_add', 'qr_print']], ['View only', 'fa-eye', ['equip_view', 'complaint_view', 'nabh_view']], ['Complaint desk', 'fa-headset', ['equip_view', 'complaint_view', 'complaint_edit', 'complaint_close']]],
@@ -2645,7 +2747,7 @@ function medEquipApp() {
     nabhTab: 'pm', nabh: { pm: [], calibrations: [], condemnations: [], templates: {} }, nabhLoaded: false, nabhLoading: false, pmTemplates: {},
     pmSearch: '', calSearch: '', showPM: false, pmForm: { results: [] }, pmEquip: null, pmSaving: false, pmSigned: false, pmDone: null,
     showCal: false, calForm: {}, calFile: null, calSaving: false, showCondemn: false, cdForm: { committee: [] }, cdSaving: false,
-    upDays: 90, upDept: '', auditList: [], auditLoading: false, auditMore: false, auditSearch: '', tplCat: 'Default', tplText: '',
+    upDays: 90, upDept: '', auditList: [], auditLoading: false, auditMore: false, auditSearch: '', actF: { user_id: '', entity: '', action: '', from: '', to: '', q: '' }, actList: [], actLoading: false, actMore: false, actStats: null, actOpen: {}, tplCat: 'Default', tplText: '',
     waPrompt: null, closeParts: [], techTab: 'jobs', techPM: [], rateCode: '',
 
     /* --------------------------------- init --------------------------------- */
@@ -2673,7 +2775,7 @@ function medEquipApp() {
       safeUrl(location.pathname + (r === 'lookup' && this.record ? '?id=' + this.record.id : '') + (r !== 'lookup' ? '#' + r : ''));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    setAdminTab(t) { if (!this.tabAllowed(t)) return this.toast(ERRORS.FORBIDDEN, 'warn'); this.route = 'admin'; this.adminTab = t; if (t === 'nabh') this.loadNabh(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
+    setAdminTab(t) { if (!this.tabAllowed(t)) return this.toast(ERRORS.FORBIDDEN, 'warn'); this.route = 'admin'; this.adminTab = t; if (t === 'nabh') this.loadNabh(); if (t === 'activity') { this.loadActivity(true); this.loadActStats(); } window.scrollTo({ top: 0, behavior: 'smooth' }); },
     toast(msg, type = 'ok') { const id = Date.now() + Math.random(); this.toasts.push({ id, msg, type }); setTimeout(() => this.toasts = this.toasts.filter(t => t.id !== id), type === 'error' ? 5000 : 3200); },
     async api(fn, args = {}, { silent = false } = {}) {
       this.busy++;
@@ -2882,14 +2984,14 @@ function medEquipApp() {
     get avgClose() { const cl = this.closedComplaints.filter(c => c.closed_at); if (!cl.length) return ''; return this.fmtDur(cl.reduce((s, c) => s + (new Date(c.closed_at) - new Date(c.opened_at)), 0) / cl.length); },
     get tatCompliance() { const cl = this.closedComplaints.filter(c => c.closed_at); if (!cl.length) return null; return Math.round(100 * cl.filter(c => new Date(c.closed_at).getTime() <= this.dueAt(c)).length / cl.length); },
     tabAllowed(t) {
-      const need = { equipment: 'equip_view', complaints: 'complaint_view', history: 'complaint_view', nabh: 'nabh_view', technicians: 'tech_view', qr: 'qr_print', settings: 'settings' }[t];
+      const need = { activity: 'audit_view', equipment: 'equip_view', complaints: 'complaint_view', history: 'complaint_view', nabh: 'nabh_view', technicians: 'tech_view', qr: 'qr_print', settings: 'settings' }[t];
       if (t === 'admins' || t === 'users') return this.isAdmin;
       return !need || this.can(need);
     },
     get nabhTabs() { return this.NABH_TABS.filter(t => t[0] !== 'audit' || this.can('audit_view')); },
     get adminTabs() {
       return [['dashboard', 'Dashboard', 'fa-chart-pie'], ['equipment', 'Equipment', 'fa-stethoscope'], ['complaints', 'Complaints', 'fa-headset', () => this.complaintsBy('active').length],
-        ['nabh', 'NABH & PM', 'fa-clipboard-check', () => this.pmOverdue.length + this.calOverdue.length], ['technicians', 'Technicians', 'fa-user-gear'], ['admins', 'Admins', 'fa-user-shield'], ['users', 'Users', 'fa-users'], ['qr', 'QR Labels', 'fa-qrcode'], ['settings', 'Settings', 'fa-sliders']]
+        ['nabh', 'NABH & PM', 'fa-clipboard-check', () => this.pmOverdue.length + this.calOverdue.length], ['technicians', 'Technicians', 'fa-user-gear'], ['admins', 'Admins', 'fa-user-shield'], ['users', 'Users', 'fa-users'], ['activity', 'Activity Log', 'fa-user-clock'], ['qr', 'QR Labels', 'fa-qrcode'], ['settings', 'Settings', 'fa-sliders']]
         .filter(t => this.tabAllowed(t[0]));
     },
     get dashCards() {
@@ -2992,8 +3094,8 @@ function medEquipApp() {
       } catch (e) {} finally { this.eqSaving = false; }
     },
     /* =============================== NABH & PM (v3) =============================== */
-    NABH_TABS: [['pm', 'PM Records', 'fa-screwdriver-wrench'], ['cal', 'Calibration', 'fa-gauge-high'], ['condemn', 'Condemnation', 'fa-ban'], ['uptime', 'Uptime & MTBF', 'fa-chart-line'], ['checklists', 'PM Checklists', 'fa-list-check'], ['audit', 'Audit Log', 'fa-shield-halved']],
-    AUDIT_ENTITIES: { equipment: 'Equipment', complaints: 'Complaint', users: 'User', settings: 'Setting', documents: 'Document', pm_templates: 'PM checklist', pm_records: 'PM record', calibrations: 'Calibration', condemnations: 'Condemnation' },
+    NABH_TABS: [['pm', 'PM Records', 'fa-screwdriver-wrench'], ['cal', 'Calibration', 'fa-gauge-high'], ['condemn', 'Condemnation', 'fa-ban'], ['uptime', 'Uptime & MTBF', 'fa-chart-line'], ['checklists', 'PM Checklists', 'fa-list-check']],
+    AUDIT_ENTITIES: { session: 'Login / Logout', equipment: 'Equipment', complaints: 'Complaint', users: 'User', settings: 'Setting', documents: 'Document', pm_templates: 'PM checklist', pm_records: 'PM record', calibrations: 'Calibration', condemnations: 'Condemnation' },
     get appBase() { return this.qrBase || this.autoBaseUrl || ''; },
     async loadNabh() {
       if (this.nabhLoading || !this.can('nabh_view')) return; this.nabhLoading = true;
@@ -3206,6 +3308,48 @@ function medEquipApp() {
       if (!this.tplItems.length) return this.toast('Add at least one check point.', 'warn');
       try { const items = await this.api('pm_template_save', { p_token: this.token, p_category: this.tplCat, p_items: this.tplItems }); this.pmTemplates = Object.assign({}, this.pmTemplates, { [this.tplCat]: items }); this.nabh.templates = this.pmTemplates; this.toast('Checklist saved for ' + this.tplCat); } catch (e) {}
     },
+
+    /* ---- activity log (who did what, when) ---- */
+    ACT_ACTIONS: [['', 'All actions'], ['login', 'Login'], ['logout', 'Logout'], ['login_failed', 'Failed login'], ['insert', 'Added'], ['update', 'Edited'], ['delete', 'Deleted']],
+    actPayload() {
+      const f = this.actF, day = (d, add) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + add); return x.toISOString(); };
+      return { user_id: f.user_id, entity: f.entity, action: f.action, q: f.q.trim(), from: f.from ? day(f.from, 0) : '', to: f.to ? day(f.to, 1) : '' };
+    },
+    async loadActivity(reset) {
+      if (!this.can('audit_view') || this.actLoading) return; this.actLoading = true;
+      try {
+        const before = !reset && this.actList.length ? this.actList[this.actList.length - 1].id : null;
+        const d = await this.api('activity_list', { p_token: this.token, p_f: this.actPayload(), p_before: before, p_limit: 200 }) || [];
+        this.actList = reset ? d : this.actList.concat(d); this.actMore = d.length === 200; if (reset) this.actOpen = {};
+      } catch (e) {} finally { this.actLoading = false; }
+    },
+    async loadActStats() { try { const m = new Date(); m.setHours(0, 0, 0, 0); this.actStats = await this.api('activity_stats', { p_token: this.token, p_since: m.toISOString() }, { silent: true }); } catch (e) {} },
+    actRange(days) { this.actF.from = days === null ? '' : this.dayStr(-days); this.actF.to = days === null ? '' : this.dayStr(0); this.loadActivity(true); },
+    actResetFilters() { this.actF = { user_id: '', entity: '', action: '', from: '', to: '', q: '' }; this.loadActivity(true); },
+    openActivityFor(u) { this.actF = { user_id: u.id, entity: '', action: '', from: '', to: '', q: '' }; this.setAdminTab('activity'); },
+    get actUsers() { const o = { admin: 0, user: 1, technician: 2 }; return this.users.slice().sort((a, b) => (o[a.role] - o[b.role]) || a.name.localeCompare(b.name)); },
+    get actFiltered() { return !!(this.actF.user_id || this.actF.entity || this.actF.action || this.actF.from || this.actF.to || this.actF.q); },
+    actVerb(a) { return { login: 'Logged in', logout: 'Logged out', login_failed: 'Failed login', insert: 'Added', update: 'Edited', delete: 'Deleted', close: 'Closed', escalate: 'Escalated', rate: 'Rated', save: 'Saved' }[a.action] || a.action; },
+    actIcon(a) { return { login: 'fa-right-to-bracket', logout: 'fa-right-from-bracket', login_failed: 'fa-triangle-exclamation', insert: 'fa-plus', update: 'fa-pen', delete: 'fa-trash-can' }[a.action] || 'fa-circle-dot'; },
+    actClass(a) { return { login: 'bg-sky-100 text-sky-700', logout: 'bg-slate-100 text-slate-600', login_failed: 'bg-red-100 text-red-700', insert: 'bg-emerald-100 text-emerald-700', update: 'bg-amber-100 text-amber-800', delete: 'bg-red-100 text-red-700' }[a.action] || 'bg-slate-100 text-slate-700'; },
+    roleClass(r) { return { admin: 'bg-brand-100 text-brand-800', user: 'bg-amber-100 text-amber-800', technician: 'bg-indigo-100 text-indigo-800' }[r] || 'bg-gray-100 text-gray-600'; },
+    actTitle(a) {
+      if (a.entity === 'session') return a.summary || this.actVerb(a);
+      return this.actVerb(a) + ' ' + (this.AUDIT_ENTITIES[a.entity] || a.entity).toLowerCase() + (a.summary ? ' · ' + a.summary : '') + (a.entity === 'equipment' && a.entity_id && a.summary !== a.entity_id ? ' (#' + a.entity_id + ')' : '');
+    },
+    actRows(a) {
+      const hide = ['id', 'created_at', 'updated_at', 'opened_at', 'token', 'perms_hash'], v = x => x == null || x === '' ? '—' : typeof x === 'object' ? JSON.stringify(x) : String(x);
+      const ch = Object.entries(a.changes || {}).filter(([k]) => !hide.includes(k));
+      if (a.action === 'update') return ch.filter(([, x]) => Array.isArray(x) && x.length === 2).map(([k, x]) => ({ k: k.replace(/_/g, ' '), o: v(x[0]).slice(0, 300), n: v(x[1]).slice(0, 300) }));
+      return ch.filter(([, x]) => x !== '' && x != null && !(typeof x === 'object' && !Object.keys(x).length)).map(([k, x]) => ({ k: k.replace(/_/g, ' '), o: null, n: v(x).slice(0, 300) }));
+    },
+    actShort(a) { const r = this.actRows(a); if (a.action !== 'update' || !r.length) return ''; return r.slice(0, 3).map(x => x.k + ': ' + x.o.slice(0, 30) + ' → ' + x.n.slice(0, 30)).join(' · ') + (r.length > 3 ? ' · +' + (r.length - 3) + ' more' : ''); },
+    fmtAgo(s) {
+      if (!s) return 'never'; const m = Math.round((Date.now() - new Date(s)) / 60000);
+      if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 24) return h + ' h ago'; const d = Math.round(h / 24); return d < 31 ? d + ' day' + (d > 1 ? 's' : '') + ' ago' : this.fmtD(s);
+    },
+    exportActivityExcel() { this.xlsx(this.actList.map(a => ({ Time: this.fmtDT(a.at), Person: a.user_name, 'Login ID': a.username || '', Role: this.roleLabel(a.user_role), Action: this.actVerb(a), Record: this.AUDIT_ENTITIES[a.entity] || a.entity, 'Record ID': a.entity_id, Summary: a.summary, Changes: this.actRows(a).map(r => r.k + ': ' + (r.o !== null ? r.o + ' → ' : '') + r.n).join(' | ') })), 'Activity Log', (MOD.key === 'it' ? 'IT' : 'MedEquip') + '_Activity_Log'); },
+    printActivity() { const who = this.actF.user_id ? (this.users.find(u => u.id === this.actF.user_id) || {}).name : ''; const cols = [['Time', a => this.fmtDT(a.at)], ['Person', a => a.user_name + ' (' + this.roleLabel(a.user_role) + ')'], ['Action', a => this.actVerb(a)], ['Record', a => this.actTitle(a)], ['Changes', a => this.actRows(a).map(r => r.k + ': ' + (r.o !== null ? r.o + ' → ' : '') + r.n).join('; ').slice(0, 400)]]; this.openPrintWindow('Activity Log' + (who ? ' – ' + who : ''), this.table(cols, this.actList), 'table{font-size:10px}'); },
 
     /* ---- audit log ---- */
     async loadAudit(reset) {

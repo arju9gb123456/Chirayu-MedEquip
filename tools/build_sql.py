@@ -3,6 +3,7 @@
   supabase/setup.sql                 – base module (prefix meq_)
   supabase/src/module_ext.tpl.sql    – per-module extension ({P} = prefix)
   supabase/src/user_perms.tpl.sql    – "User" role + permissions ({P} = prefix)
+  supabase/src/activity.tpl.sql      – activity log: logins, who changed what ({P} = prefix)
   supabase/src/master.sql            – master panel
 Run:  python3 tools/build_sql.py
 """
@@ -15,6 +16,7 @@ ext = (SB / 'src' / 'module_ext.tpl.sql').read_text()
 master = (SB / 'src' / 'master.sql').read_text()
 assetqr = (SB / 'src' / 'assetqr.sql').read_text()
 perms = (SB / 'src' / 'user_perms.tpl.sql').read_text()
+activity = (SB / 'src' / 'activity.tpl.sql').read_text()
 
 IT_PM = {
     'Default': ['Physical inspection: body, cables and ports free from damage', 'Dust cleaning with blower done',
@@ -73,7 +75,7 @@ def it_base(sql):
 def mod_ext(prefix, layout, barcode, header):
     return (ext.replace('{P}', prefix).replace('{LABEL_LAYOUT}', layout)
                .replace('{LABEL_BARCODE}', barcode).replace('{LABEL_HEADER}', header)
-            + '\n' + perms.replace('{P}', prefix))
+            + '\n' + perms.replace('{P}', prefix) + '\n' + activity.replace('{P}', prefix))
 
 
 MODULES = [('bme', 'meq'), ('it', 'mit')]
