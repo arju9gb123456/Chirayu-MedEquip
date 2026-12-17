@@ -337,16 +337,16 @@ function qrSvg(text, margin = 2){
   for (let r = 0; r < m.n; r++) for (let c = 0; c < m.n; c++) if (m.dark(r,c)) d += `M${c+margin} ${r+margin}h1v1h-1z`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s}" shape-rendering="crispEdges"><rect width="${s}" height="${s}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
 }
-/* Single-asset PNG: transparent background, sirf QR ke peeche white box */
+/* Single-asset PNG: transparent background, sirf QR + text ke peeche white box */
 function qrPng(text, label, sub){
   const m = qrMatrix(text), margin = 4, cell = Math.max(8, Math.floor(720 / (m.n + margin*2)));
-  const qs = (m.n + margin*2) * cell, extra = label ? 120 : 0;
-  const cv = document.createElement('canvas'); cv.width = qs; cv.height = qs + extra;
+  const qs = (m.n + margin*2) * cell, extra = label ? (sub ? 110 : 64) : 0, edge = 24;
+  const cv = document.createElement('canvas'); cv.width = qs + edge*2; cv.height = qs + extra + edge*2;
   const x = cv.getContext('2d'); // canvas default = transparent
-  x.fillStyle = '#fff'; roundRect(x, 0, 0, qs, qs, cell * 1.5); x.fill();
+  x.fillStyle = '#fff'; roundRect(x, edge, edge, qs, qs + extra, cell * 2); x.fill();
   x.fillStyle = '#000';
-  for (let r = 0; r < m.n; r++) for (let c = 0; c < m.n; c++) if (m.dark(r,c)) x.fillRect((c+margin)*cell, (r+margin)*cell, cell, cell);
-  if (label){ x.textAlign = 'center'; x.font = 'bold 34px "JetBrains Mono", monospace'; x.fillText(label, qs/2, qs + 40); if (sub){ x.font = '600 26px "Plus Jakarta Sans", sans-serif'; x.fillStyle = '#334'; x.fillText(sub.slice(0,48), qs/2, qs + 84); } }
+  for (let r = 0; r < m.n; r++) for (let c = 0; c < m.n; c++) if (m.dark(r,c)) x.fillRect(edge + (c+margin)*cell, edge + (r+margin)*cell, cell, cell);
+  if (label){ x.textAlign = 'center'; x.font = 'bold 34px "JetBrains Mono", monospace'; x.fillText(label, edge + qs/2, edge + qs + 30); if (sub){ x.font = '600 26px "Plus Jakarta Sans", sans-serif'; x.fillStyle = '#334'; x.fillText(sub.slice(0,48), edge + qs/2, edge + qs + 74); } }
   return cv.toDataURL('image/png');
 }
 function roundRect(x, l, t, w, h, r){ r = Math.min(r, w/2, h/2); x.beginPath(); x.moveTo(l+r, t); x.arcTo(l+w, t, l+w, t+h, r); x.arcTo(l+w, t+h, l, t+h, r); x.arcTo(l, t+h, l, t, r); x.arcTo(l, t, l+w, t, r); x.closePath(); }
@@ -898,10 +898,10 @@ function vPrint(preset){
       <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" class="cb" id="pLoc" ${P.showLoc?'checked':''}> Location / Dept dikhao</label>
       <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" class="cb" id="pGuide" ${P.guide?'checked':''}> Preview me guide lines</label>
       <span id="pInfo" style="color:var(--muted);margin-left:auto"></span>
-      <button class="btn" data-act="dlSheetsPng">${ic('dl')} Download PNG (transparent)</button>
-      <button class="btn btn-primary" data-act="doPrint">${ic('print')} Print</button>
+      <button class="btn" data-act="doPrint">${ic('print')} Print / PDF</button>
+      <button class="btn btn-primary" data-act="dlSheetsPng">${ic('dl')} Download PNG (transparent)</button>
     </div>
-    <p class="pnote" style="margin-top:10px">🖨️ Print dialog me: <b>Paper size = <span id="pPaper">${PAGE_NAME[P.page]}</span></b> (11:16 pe browser khud custom size le lega) · <b>Margins = None</b> · <b>Scale = 100% / Actual size</b> (Fit to page OFF).<br>🖼️ <b>PNG</b> = har sheet ek 300 DPI PNG, page 11:16 / jo size select hai — background transparent, sirf QR ke peeche white box. 1 se zyada sheet ho to ZIP me aayengi.</p>
+    <p class="pnote" style="margin-top:10px">🖨️ Print dialog me: <b>Paper size = <span id="pPaper">${PAGE_NAME[P.page]}</span></b> (11:16 pe browser khud custom size le lega) · <b>Margins = None</b> · <b>Scale = 100% / Actual size</b> (Fit to page OFF).<br>🖼️ <b>PNG</b> = har sheet ek 300 DPI PNG, page 11:16 / jo size select hai — background transparent, sirf QR + uske text ke peeche white box. 1 se zyada sheet ho to ZIP me aayengi.</p>
     ${baseUrl().startsWith('http') ? '' : `<div class="err" style="margin-top:14px">QR link "${esc(baseUrl())}" galat lag raha hai — Settings me apni live site ka URL daalo phir print karo.</div>`}
     <div class="sheets-wrap" id="sheets"></div></div></div>`;
   if (P.preset){ const o = [...$('#pSrc').options].find(o => o.value === P.preset); if (o) $('#pSrc').value = P.preset; }
@@ -980,12 +980,15 @@ function drawLabelPng(x, a, P, lx, ly, org){
   if (P.showLoc && loc) blocks.push({ font:x.font, color:'#333', lines:wrapLines(x, loc, innerW, 2), lh:pt(6.5)*1.15, before:.6*MM });
   const total = blocks.reduce((s, b) => s + (b.before||0) + (b.qr ? b.h : b.lines.length * b.lh) + (b.after||0), 0);
   let y = ly + Math.max(2*MM, (h - total) / 2);
+  // ek white box: QR + uska saara text cover kare, baaki label transparent
+  let cw = box; blocks.forEach(b => { if (b.qr) return; x.font = b.font; b.lines.forEach(l => { cw = Math.max(cw, x.measureText(l).width); }); });
+  const bpx = 2*MM, bpy = 1.4*MM, bw = Math.min(w - 1*MM, cw + bpx*2), bh = Math.min(h - 1*MM, total + bpy*2);
+  x.fillStyle = '#fff'; roundRect(x, cx - bw/2, Math.max(ly + .5*MM, y - bpy), bw, bh, 2.2*MM); x.fill();
   x.textAlign = 'center'; x.textBaseline = 'middle';
   for (const b of blocks){
     y += b.before || 0;
     if (b.qr){
       const bx = cx - box/2;
-      x.fillStyle = '#fff'; roundRect(x, bx, y, box, box, 1.8*MM); x.fill();         // white box sirf QR ke peeche
       const m = qrMatrix(assetUrl(a)), n = m.n + 2, cell = qpx / n, ox = bx + pad, oy = y + pad;
       x.fillStyle = '#000';
       for (let r = 0; r < m.n; r++) for (let c = 0; c < m.n; c++) if (m.dark(r,c)) x.fillRect(Math.floor(ox + (c+1)*cell), Math.floor(oy + (r+1)*cell), Math.ceil(cell), Math.ceil(cell));
