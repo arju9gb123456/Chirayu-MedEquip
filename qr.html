@@ -849,8 +849,8 @@ async function runImport(){
 /* ---------------- PRINT LABELS ---------------- */
 // IN2239 = 22.5 × 39 inch (Canva size) · R1116 = 11:16 custom · A3 / A4 = sticker sheets
 const PAGES = {
-  IN2239: { w:571.5, h:990.6, cols:3, rows:6, lw:178, lh:136, gap:12, rgap:5 },
-  R1116:  { w:220, h:320, cols:3, rows:6, lw:63.5, lh:46.6, gap:3, rgap:2, ratio:true },
+  IN2239: { w:571.5, h:990.6, cols:4, rows:8, lw:133, lh:115, gap:8, rgap:6, fit:true, m:8 },
+  R1116:  { w:220, h:320, cols:3, rows:6, lw:63.5, lh:46.6, gap:3, rgap:2, ratio:true, fit:true, m:4 },
   A3: { w:297, h:420, cols:4, rows:8, lw:63.5, lh:46.6, gap:4, rgap:2 },
   A4: { w:210, h:297, cols:3, rows:6, lw:63.5, lh:46.6, gap:2.5, rgap:0 }
 };
@@ -862,8 +862,15 @@ function centerMargins(P){ const pg = PAGES[P.page];
 function fitGrid(page){ const pg = PAGES[page]; if (!pg.ratio) return { cols:pg.cols, rows:pg.rows };
   return { cols:Math.max(1, Math.floor((pg.w - 4 + pg.gap) / (pg.lw + pg.gap))), rows:Math.max(1, Math.floor((pg.h - 4 + pg.rgap) / (pg.lh + pg.rgap))) }; }
 function pagePreset(page){ const pg = PAGES[page], g = fitGrid(page); return centerMargins({ page, pw:PAGES.R1116.w, cols:g.cols, rows:g.rows, lw:pg.lw, lh:pg.lh, gap:pg.gap, rgap:pg.rgap, top:0, left:0 }); }
+// 22.5×39 / 11:16 page: columns-rows badlo to label size apne aap page me fit ho jaye
+function autoFitLabels(P){ const pg = PAGES[P.page]; if (!pg.fit) return P;
+  const m = pg.m || 6;
+  P.lw = +Math.max(10, (pg.w - 2*m - (P.cols-1)*P.gap) / P.cols).toFixed(2);
+  P.lh = +Math.max(10, (pg.h - 2*m - (P.rows-1)*P.rgap) / P.rows).toFixed(2);
+  return centerMargins(P);
+}
 function printOpts(){
-  const saved = LS.get('printOpts4', {}); setRatioWidth(saved.pw || 220);
+  const saved = LS.get('printOpts5', {}); setRatioWidth(saved.pw || 220);
   const d = { cat:'', showName:true, showLoc:false, skip:0, guide:true, dpi:300, ...pagePreset('IN2239') };
   const P = { ...d, ...saved };
   if (!PAGES[P.page]) Object.assign(P, pagePreset('IN2239'));
@@ -935,10 +942,10 @@ function vPrint(preset){
       <div class="field"><label class="label">PNG quality</label><select class="select" id="pDpi">
         ${[150,200,300].map(d => `<option value="${d}" ${+P.dpi===d?'selected':''}>${d} DPI${d===300?' (best print)':d===150?' (chhoti file)':''}</option>`).join('')}</select></div>
       <div class="field"><label class="label">Skip labels (half-used sheet)</label><input class="input" type="number" min="0" id="pSkip" value="${P.skip}"></div>
-      <div class="field"><label class="label">&nbsp;</label><button class="btn" data-act="pCenter" style="width:100%;justify-content:center">⤢ Page ke center me set karo</button></div>
+      <div class="field"><label class="label">&nbsp;</label><button class="btn" data-act="pCenter" style="width:100%;justify-content:center">⤢ Page me fit karo</button></div>
     </div>
     <div class="print-ctrl2">
-      ${num('pCols', P.cols, 'Columns', 1, 1, 10)}${num('pRows', P.rows, 'Rows', 1, 1, 20)}
+      ${num('pCols', P.cols, 'Columns', 1, 1, 12)}${num('pRows', P.rows, 'Rows', 1, 1, 24)}
       ${num('pLw', P.lw, 'Label width (mm)')}${num('pLh', P.lh, 'Label height (mm)')}
       ${num('pGap', P.gap, 'Column gap (mm)')}${num('pRgap', P.rgap, 'Row gap (mm)')}
       ${num('pTop', P.top, 'Top margin (mm)', 0.1, -50)}${num('pLeft', P.left, 'Left margin (mm)', 0.1, -50)}
@@ -959,7 +966,11 @@ function vPrint(preset){
   const applyPreset = () => { const pr = pagePreset($('#pPage').value); [['pCols','cols'],['pRows','rows'],['pLw','lw'],['pLh','lh'],['pGap','gap'],['pRgap','rgap'],['pTop','top'],['pLeft','left']].forEach(([id,k]) => $('#'+id).value = pr[k]); drawSheets(); };
   $('#pPage').onchange = () => { $('#pPwWrap').style.display = $('#pPage').value === 'R1116' ? '' : 'none'; applyPreset(); };
   $('#pPw').onchange = () => { const pg = setRatioWidth($('#pPw').value); $('#pPw').value = pg.w; $('#pPh').textContent = pg.h; applyPreset(); };
-  const redraw = () => drawSheets(); $$('#pSrc,#pSkip,#pDpi,#pCols,#pRows,#pLw,#pLh,#pGap,#pRgap,#pTop,#pLeft,#pName,#pLoc,#pGuide').forEach(el => el.onchange = redraw); redraw();
+  let _t; const redraw = () => { clearTimeout(_t); _t = setTimeout(drawSheets, 180); };
+  const refit = () => { const P = autoFitLabels(readPrintOpts()); [['pLw','lw'],['pLh','lh'],['pTop','top'],['pLeft','left']].forEach(([id,k]) => $('#'+id).value = P[k]); redraw(); };
+  $$('#pSrc,#pSkip,#pDpi,#pLw,#pLh,#pTop,#pLeft,#pName,#pLoc,#pGuide').forEach(el => el.onchange = redraw);
+  $$('#pCols,#pRows,#pGap,#pRgap').forEach(el => el.onchange = refit);
+  drawSheets();
   if (document.fonts) document.fonts.ready.then(() => { if ($('#sheets')) drawSheets(); });
 }
 function readPrintOpts(){
@@ -983,26 +994,29 @@ function labelHtml(a, P, L, org){
     + `<div class="lt ac" style="top:${mm(L.acY)};height:${mm(L.acH)};line-height:${mm(L.acH)};font-size:${t.acPt.toFixed(2)}pt">${esc(t.code)}</div>`
     + t.nm.map((l, i) => `<div class="lt nm" style="top:${mm(L.nmY + i*L.nmLH)};height:${mm(L.nmLH)};line-height:${mm(L.nmLH)};font-size:${L.nmPt.toFixed(2)}pt">${esc(l)}</div>`).join('');
 }
-function drawSheets(){
+const PREVIEW_SHEETS = 2;
+function drawSheets(all){
   const src = $('#pSrc').value, P = readPrintOpts(), pg = PAGES[P.page], per = P.cols * P.rows;
-  LS.set('printOpts4', P); setPageCss(P.page);
+  LS.set('printOpts5', P); setPageCss(P.page);
   const pxW = Math.round(pg.w / 25.4 * P.dpi), pxH = Math.round(pg.h / 25.4 * P.dpi);
   $('#pHead').textContent = `${PAGE_NAME[P.page]} (${pg.w} × ${pg.h} mm) · ${P.cols} × ${P.rows} = ${per} labels / sheet · PNG ${pxW} × ${pxH} px`;
   const usedW = P.left + P.cols*P.lw + (P.cols-1)*P.gap, usedH = P.top + P.rows*P.lh + (P.rows-1)*P.rgap;
   const over = usedW > pg.w + 0.01 || usedH > pg.h + 0.01 || P.left < 0 || P.top < 0;
-  $('#pFit').innerHTML = over ? `<span style="color:var(--red);font-weight:700">⚠️ Labels page se bahar ja rahe hain (chahiye ${usedW.toFixed(1)} × ${usedH.toFixed(1)} mm, page ${pg.w} × ${pg.h} mm) — columns/rows, gap ya margin kam karo.</span>`
+  $('#pFit').innerHTML = over ? `<span style="color:var(--red);font-weight:700">⚠️ Labels page se bahar ja rahe hain (chahiye ${usedW.toFixed(1)} × ${usedH.toFixed(1)} mm, page ${pg.w} × ${pg.h} mm) — "⤢ Page me fit karo" dabao.</span>`
     : `Right me ${(pg.w - usedW).toFixed(1)} mm aur neeche ${(pg.h - usedH).toFixed(1)} mm bachega. Label size badloge to font, QR aur box apne aap usi hisaab se bade/chhote honge.`;
   const list = printList(src);
   const items = [...Array(P.skip).fill(null), ...list], pages = Math.ceil(items.length / per) || 0, org = S.settings.org_name || 'Chirayu University';
   $('#pInfo').textContent = `${list.length} labels · ${pages} sheet(s)`;
   const L = labelLayout(P), zoom = Math.min(1, 560 / (pg.w * 3.78)).toFixed(3);
   let html = '';
-  for (let p = 0; p < pages; p++){
+  const show = all ? pages : Math.min(pages, PREVIEW_SHEETS);
+  for (let p = 0; p < show; p++){
     html += `<div class="sheet" style="width:${pg.w}mm;height:${pg.h}mm;zoom:${zoom}">`;
     items.slice(p*per, p*per+per).forEach((a, i) => { const c = i % P.cols, r = Math.floor(i / P.cols), x = P.left + c*(P.lw + P.gap), y = P.top + r*(P.lh + P.rgap);
       html += `<div class="lbl ${P.guide?'guide':''}" style="left:${x.toFixed(2)}mm;top:${y.toFixed(2)}mm;width:${P.lw}mm;height:${P.lh}mm">${a ? labelHtml(a, P, L, org) : ''}</div>`; });
     html += '</div>';
   }
+  if (show < pages) html += `<div class="pnote" style="text-align:center;font-weight:700">Preview me sirf pehli ${show} sheet dikh rahi hai (fast rahe isliye) — Print aur PNG me saari ${pages} sheets banengi.</div>`;
   $('#sheets').innerHTML = html || `<div class="empty">${ic('print')}<h4>Koi label nahi</h4></div>`;
 }
 
@@ -1041,6 +1055,10 @@ async function sheetsToPng(){
   const items = [...Array(P.skip).fill(null), ...list], pages = Math.ceil(items.length / per), org = S.settings.org_name || 'Chirayu University';
   const k = P.dpi / 25.4, W = Math.round(pg.w * k), H = Math.round(pg.h * k), L = labelLayout(P), files = [];
   const tag = { IN2239:'22.5x39in', R1116:'11x16' }[P.page] || P.page, day = new Date().toISOString().slice(0,10);
+  const btn = $('[data-act=dlSheetsPng]'), btnHtml = btn ? btn.innerHTML : '';
+  if (btn){ if (btn.disabled) return; btn.disabled = true; }
+  const prog = t => { if (btn) btn.textContent = t; };
+  try {
   toast(`${pages} PNG ban rahe hain (${W} × ${H} px)…`, 'info');
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
   for (let p = 0; p < pages; p++){
@@ -1048,7 +1066,8 @@ async function sheetsToPng(){
     items.slice(p*per, p*per+per).forEach((a, i) => { if (!a) return; const c = i % P.cols, r = Math.floor(i / P.cols);
       drawLabelPng(x, a, P, L, (P.left + c*(P.lw + P.gap)) * k, (P.top + r*(P.lh + P.rgap)) * k, org, k); });
     const blob = await pngWithDpi(await new Promise(res => cv.toBlob(res, 'image/png')), P.dpi);
-    files.push({ name:`AssetQR_${tag}_sheet-${String(p+1).padStart(2,'0')}_${day}.png`, blob });
+    files.push({ name:`AssetQR_${tag}_sheet-${String(p+1).padStart(3,'0')}_${day}.png`, blob });
+    prog(`PNG ${p+1} / ${pages} ban rahi hai…`);
     await new Promise(r => setTimeout(r, 0));
   }
   cv.width = cv.height = 1;
@@ -1056,10 +1075,13 @@ async function sheetsToPng(){
     for (const f of files){ const u = URL.createObjectURL(f.blob); download(u, f.name); setTimeout(() => URL.revokeObjectURL(u), 8000); await new Promise(r => setTimeout(r, 400)); }
   } else {
     const zip = new JSZip(); files.forEach(f => zip.file(f.name, f.blob));
-    const z = await zip.generateAsync({ type:'blob' }), u = URL.createObjectURL(z);
+    prog('ZIP ban rahi hai…');
+    const z = await zip.generateAsync({ type:'blob', compression:'STORE' }), u = URL.createObjectURL(z);
     download(u, `AssetQR_${tag}_${files.length}-sheets_${day}.zip`); setTimeout(() => URL.revokeObjectURL(u), 8000);
   }
   toast(`${list.length} QR · ${files.length} PNG download ho gaye`, 'ok');
+  } catch (e){ toast('PNG nahi ban paya: ' + (e.message || e), 'err'); }
+  finally { if (btn){ btn.disabled = false; btn.innerHTML = btnHtml; } }
 }
 
 /* ---------------- LOGS ---------------- */
@@ -1162,9 +1184,11 @@ const ACT = {
   selClear: () => { S.sel.clear(); drawTable(); },
   printSel: () => { location.hash = '#/print'; },
   printOne: t => { closeOv(); location.hash = '#/print'; setTimeout(() => { const o = document.createElement('option'); o.value = 'one:' + t.dataset.id; o.textContent = 'This asset only'; $('#pSrc').prepend(o); $('#pSrc').value = o.value; drawSheets(); }, 60); },
-  pCenter: () => { const P = centerMargins(readPrintOpts()); $('#pTop').value = P.top; $('#pLeft').value = P.left; drawSheets(); toast('Labels page ke center me set ho gaye'); },
+  pCenter: () => { const P = autoFitLabels(centerMargins(readPrintOpts())); $('#pLw').value = P.lw; $('#pLh').value = P.lh; $('#pTop').value = P.top; $('#pLeft').value = P.left; drawSheets(); toast('Labels page ke center me set ho gaye'); },
   dlSheetsPng: () => sheetsToPng(),
-  doPrint: () => { if (!$('#sheets .sheet')) return toast('Print ke liye koi label nahi', 'err'); window.print(); },
+  doPrint: () => { if (!$('#sheets .sheet')) return toast('Print ke liye koi label nahi', 'err');
+    toast('Saari sheets print ke liye tayyar ho rahi hain…', 'info');
+    setTimeout(() => { drawSheets(true); const back = () => { window.removeEventListener('afterprint', back); drawSheets(); }; window.addEventListener('afterprint', back); window.print(); }, 50); },
   export: () => exportXlsx(filtered(), 'filtered'),
   exportSel: () => exportXlsx(S.assets.filter(a => S.sel.has(a.id)), 'selected'),
   delSel: async () => { const ids = [...S.sel]; if (!confirm(`${ids.length} assets permanently delete karne hain? Unke QR labels kaam karna band kar denge.`)) return;
