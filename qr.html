@@ -849,13 +849,14 @@ async function runImport(){
 /* ---------------- PRINT LABELS ---------------- */
 // IN2239 = 22.5 × 39 inch (Canva size) · R1116 = 11:16 custom · A3 / A4 = sticker sheets
 const PAGES = {
+  IN1116: { w:279.4, h:406.4, cols:4, rows:8, lw:65.6, lh:47.6, gap:3, rgap:2.5, fit:true, m:4, px:[3300,4800] },
   PX2598: { w:220, h:320, cols:4, rows:8, lw:50.75, lh:36.81, gap:3, rgap:2.5, fit:true, m:4, px:[2598,3780] },
   IN2239: { w:571.5, h:990.6, cols:4, rows:8, lw:133, lh:115, gap:8, rgap:6, fit:true, m:8 },
   R1116:  { w:220, h:320, cols:3, rows:6, lw:63.5, lh:46.6, gap:3, rgap:2, ratio:true, fit:true, m:4 },
   A3: { w:297, h:420, cols:4, rows:8, lw:63.5, lh:46.6, gap:4, rgap:2 },
   A4: { w:210, h:297, cols:3, rows:6, lw:63.5, lh:46.6, gap:2.5, rgap:0 }
 };
-const PAGE_NAME = { PX2598:'2598 × 3780 px', IN2239:'22.5 × 39 in', R1116:'11:16', A3:'A3', A4:'A4' };
+const PAGE_NAME = { IN1116:'11 × 16 in (A3)', PX2598:'2598 × 3780 px', IN2239:'22.5 × 39 in', R1116:'11:16', A3:'A3', A4:'A4' };
 const PT = 0.3528; // 1pt in mm
 function setRatioWidth(w){ w = Math.min(600, Math.max(50, +w || 220)); PAGES.R1116.w = w; PAGES.R1116.h = +(w * 16 / 11).toFixed(2); return PAGES.R1116; }
 function centerMargins(P){ const pg = PAGES[P.page];
@@ -871,10 +872,10 @@ function autoFitLabels(P){ const pg = PAGES[P.page]; if (!pg.fit) return P;
   return centerMargins(P);
 }
 function printOpts(){
-  const saved = LS.get('printOpts6', {}); setRatioWidth(saved.pw || 220);
-  const d = { cat:'', showName:true, showLoc:false, skip:0, guide:true, dpi:300, ...pagePreset('PX2598') };
+  const saved = LS.get('printOpts7', {}); setRatioWidth(saved.pw || 220);
+  const d = { cat:'', showName:true, showLoc:false, skip:0, guide:true, dpi:300, ...pagePreset('IN1116') };
   const P = { ...d, ...saved };
-  if (!PAGES[P.page]) Object.assign(P, pagePreset('PX2598'));
+  if (!PAGES[P.page]) Object.assign(P, pagePreset('IN1116'));
   return P;
 }
 
@@ -936,6 +937,7 @@ function vPrint(preset){
         ${S.sel.size ? `<option value="sel">Selected (${S.sel.size})</option>` : ''}<option value="filter">Current filter on Assets page (${filtered().length})</option><option value="all">All assets (${S.assets.length})</option>
         ${uniq('category').map(c => `<option value="cat:${esc(c)}">Category: ${esc(c)} (${S.assets.filter(a=>a.category===c).length})</option>`).join('')}</select></div>
       <div class="field"><label class="label">Page size</label><select class="select" id="pPage">
+        <option value="IN1116" ${P.page==='IN1116'?'selected':''}>11 × 16 inch — A3 (3300 × 4800 px, 32 QR)</option>
         <option value="PX2598" ${P.page==='PX2598'?'selected':''}>2598 × 3780 px (11:16, 32 QR)</option>
         <option value="IN2239" ${P.page==='IN2239'?'selected':''}>22.5 × 39 inch (Canva)</option>
         <option value="R1116" ${P.page==='R1116'?'selected':''}>11 : 16 ratio (custom)</option>
@@ -961,7 +963,7 @@ function vPrint(preset){
       <button class="btn" data-act="doPrint">${ic('print')} Print / PDF</button>
       <button class="btn btn-primary" data-act="dlSheetsPng">${ic('dl')} Download PNG (transparent)</button>
     </div>
-    <p class="pnote" style="margin-top:10px">🖼️ <b>PNG</b> = har sheet ek PNG, page size jo upar select hai (default 2598 × 3780 px). Background transparent — sirf har label ke QR + text ke peeche white box (preview me grey = transparent). 1 se zyada sheet ho to ZIP me aayengi.<br>🖨️ <b>Print / PDF</b>: Margins = None · Scale = 100% (Fit to page OFF).</p>
+    <p class="pnote" style="margin-top:10px">🖼️ <b>PNG</b> = har sheet ek PNG, page size jo upar select hai (default 11 × 16 inch = 3300 × 4800 px). Background transparent — sirf har label ke QR + text ke peeche white box (preview me grey = transparent). 1 se zyada sheet ho to ZIP me aayengi.<br>🖨️ <b>Print / PDF</b>: Margins = None · Scale = 100% (Fit to page OFF).</p>
     ${baseUrl().startsWith('http') ? '' : `<div class="err" style="margin-top:14px">QR link "${esc(baseUrl())}" galat lag raha hai — Settings me apni live site ka URL daalo phir print karo.</div>`}
     <div class="sheets-wrap" id="sheets"></div></div></div>`;
   if (P.preset){ const o = [...$('#pSrc').options].find(o => o.value === P.preset); if (o) $('#pSrc').value = P.preset; }
@@ -999,7 +1001,7 @@ function labelHtml(a, P, L, org){
 const PREVIEW_SHEETS = 2;
 function drawSheets(all){
   const src = $('#pSrc').value, P = readPrintOpts(), pg = PAGES[P.page], per = P.cols * P.rows;
-  LS.set('printOpts6', P); setPageCss(P.page);
+  LS.set('printOpts7', P); setPageCss(P.page);
   const pxW = pg.px ? pg.px[0] : Math.round(pg.w / 25.4 * P.dpi), pxH = pg.px ? pg.px[1] : Math.round(pg.h / 25.4 * P.dpi);
   $('#pDpi').disabled = !!pg.px; if (pg.px) $('#pDpi').value = '300';
   $('#pHead').textContent = `${PAGE_NAME[P.page]} (${pg.w} × ${pg.h} mm) · ${P.cols} × ${P.rows} = ${per} labels / sheet · PNG ${pxW} × ${pxH} px`;
@@ -1058,7 +1060,7 @@ async function sheetsToPng(){
   const items = [...Array(P.skip).fill(null), ...list], pages = Math.ceil(items.length / per), org = S.settings.org_name || 'Chirayu University';
   const k = pg.px ? pg.px[0] / pg.w : P.dpi / 25.4, W = pg.px ? pg.px[0] : Math.round(pg.w * k), H = pg.px ? pg.px[1] : Math.round(pg.h * k), L = labelLayout(P), files = [];
   const dpiOut = pg.px ? 300 : P.dpi;
-  const tag = { PX2598:'2598x3780', IN2239:'22.5x39in', R1116:'11x16' }[P.page] || P.page, day = new Date().toISOString().slice(0,10);
+  const tag = { IN1116:'11x16in', PX2598:'2598x3780', IN2239:'22.5x39in', R1116:'11x16' }[P.page] || P.page, day = new Date().toISOString().slice(0,10);
   const btn = $('[data-act=dlSheetsPng]'), btnHtml = btn ? btn.innerHTML : '';
   if (btn){ if (btn.disabled) return; btn.disabled = true; }
   const prog = t => { if (btn) btn.textContent = t; };
