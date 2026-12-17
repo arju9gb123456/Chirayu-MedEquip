@@ -1046,7 +1046,7 @@ function drawLabelPng(x, a, P, L, lx, ly, org, k){ // k = px per mm
 const _crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(b){ let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = _crcT[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
 async function pngWithDpi(blob, dpi){
-  const src = new Uint8Array(await blob.arrayBuffer()), ppm = Math.round(dpi / 0.0254);
+  const src = new Uint8Array(await blob.arrayBuffer()), ppm = Math.ceil(dpi / 0.0254) // ceil: 300 DPI = 11812 ppm (300.02 DPI) taaki 3300 px kabhi 11.00002" na bane;
   const ch = new Uint8Array(21), dv = new DataView(ch.buffer);
   dv.setUint32(0, 9); ch.set([112,72,89,115], 4); dv.setUint32(8, ppm); dv.setUint32(12, ppm); ch[16] = 1;
   dv.setUint32(17, crc32(ch.subarray(4, 17)));
