@@ -49,6 +49,9 @@ user ID, login ID, role and time; edits store each changed field as old → new.
 see today's person-wise summary, print or export to Excel. Each Admin / User / Technician card shows the last login and an Activity
 button. Admins see it always; a User only with the *View activity log* permission. Entries cannot be edited or deleted from the app.
 
+## No duplicate equipment
+The same serial number (letters + digits, any case / spaces / dashes; N/A, NA, nil = empty) can be registered only once — also the same **asset tag** in IT. The form shows a red warning with the existing machine, the database refuses the save (`{P}__serial_key`), and Excel import updates the existing machine instead of adding a copy (or skips it). Already live? Run `supabase/005_no_duplicates.sql` once — it also lists any old duplicates.
+
 ## Security
 RLS on every table with no public policies; all reads/writes go through `SECURITY DEFINER` functions that check a session token.
 PINs/passwords are bcrypt-hashed; 5 wrong attempts lock the account. The master opens a module through a hidden

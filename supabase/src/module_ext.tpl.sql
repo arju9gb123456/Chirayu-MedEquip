@@ -135,13 +135,36 @@ begin
   );
 end $$;
 
+-- duplicate guard: same serial number (or same asset tag) cannot be registered twice
+create or replace function public.{P}__serial_key(p text)
+returns text language sql immutable as $$
+  select case when k in ('', 'na', 'nil', 'none', 'null', '0', 'unknown', 'notavailable', 'nserial', 'noserial')
+              then '' else k end
+    from (select lower(regexp_replace(coalesce(p, ''), '[^A-Za-z0-9]', '', 'g')) as k) x
+$$;
+
 create or replace function public.{P}_save_equipment(p_token uuid, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare u public.{P}_users; e public.{P}_equipment; v_id text := nullif(trim(coalesce(p_data->>'id','')),'');
         v_has_extra boolean := p_data ? 'extra'; v_extra jsonb := public.{P}__clean_extra(p_data->'extra');
+        v_key text; v_tag text; v_dup public.{P}_equipment;
 begin
   u := public.{P}__auth(p_token, 'equip_add|equip_edit');
   if trim(coalesce(p_data->>'name','')) = '' then raise exception 'NAME_REQUIRED'; end if;
+  v_key := public.{P}__serial_key(p_data->>'serial');
+  if v_key <> '' then
+    select * into v_dup from public.{P}_equipment
+     where public.{P}__serial_key(serial) = v_key and id is distinct from v_id
+     order by created_at limit 1;
+    if found then raise exception 'DUPLICATE_SERIAL:%|%', v_dup.id, v_dup.name; end if;
+  end if;
+  v_tag := public.{P}__serial_key(case when v_has_extra then v_extra->>'asset_tag' end);
+  if v_tag <> '' then
+    select * into v_dup from public.{P}_equipment
+     where public.{P}__serial_key(extra->>'asset_tag') = v_tag and id is distinct from v_id
+     order by created_at limit 1;
+    if found then raise exception 'DUPLICATE_ASSET_TAG:%|%', v_dup.id, v_dup.name; end if;
+  end if;
   if v_id is not null and exists (select 1 from public.{P}_equipment where id = v_id) then
     if not public.{P}__can(u, 'equip_edit') then raise exception 'FORBIDDEN'; end if;
     update public.{P}_equipment set

@@ -1653,7 +1653,8 @@
           <div><label class="lbl">Category *</label><select x-model="eqForm.category" required class="inp"><template x-for="c in CATEGORIES" :key="c"><option :value="c" x-text="c"></option></template></select></div>
           <div><label class="lbl">Manufacturer / Brand <span x-show="M.photosRequired">*</span></label><input type="text" x-model="eqForm.manufacturer" :required="M.photosRequired" class="inp"></div>
           <div><label class="lbl">Model Number <span x-show="M.photosRequired">*</span></label><input type="text" x-model="eqForm.model" :required="M.photosRequired" class="inp"></div>
-          <div><label class="lbl">Serial Number <span x-show="M.photosRequired">*</span></label><input type="text" x-model="eqForm.serial" :required="M.photosRequired" class="inp"></div>
+          <div><label class="lbl">Serial Number <span x-show="M.photosRequired">*</span></label><input type="text" x-model="eqForm.serial" :required="M.photosRequired" class="inp" :class="eqDup('serial') && 'border-red-500 ring-2 ring-red-200'">
+            <template x-if="eqDup('serial')"><div class="mt-1 text-xs text-red-600 font-semibold"><i class="fa-solid fa-clone mr-1"></i>Ye serial number pehle se registered hai: <button type="button" class="underline font-mono" @click="openDupEquipment(eqDup('serial'))" x-text="'#' + eqDup('serial').id + ' ' + eqDup('serial').name"></button></div></template></div>
           <div><label class="lbl">Department *</label><input type="text" list="deptList" x-model="eqForm.department" required placeholder="Type or select" class="inp"></div>
           <div><label class="lbl">Location / Room *</label><input type="text" x-model="eqForm.location" required placeholder="e.g. Room 302" class="inp"></div>
           <div><label class="lbl">Status *</label><select x-model="eqForm.status" class="inp"><template x-for="s in STATUSES" :key="s"><option :value="s" x-text="s"></option></template></select></div>
@@ -1669,7 +1670,8 @@
         <div class="grid sm:grid-cols-3 gap-4">
           <template x-for="f in IT_FIELDS" :key="f[0]">
             <div :class="f[3] && 'sm:col-span-3'"><label class="lbl"><span x-text="f[1]"></span> <i x-show="isPrivateField(f[0])" class="fa-solid fa-lock text-amber-600 text-[10px]" title="Hidden on the public QR page"></i></label>
-              <input type="text" class="inp" :class="f[0]==='asset_tag' && 'font-mono font-bold'" :placeholder="f[2]" :value="(eqForm.extra || {})[f[0]] || ''" @input="setExtra(f[0], $event.target.value)"></div>
+              <input type="text" class="inp" :class="[f[0]==='asset_tag' && 'font-mono font-bold', f[0]==='asset_tag' && eqDup('asset_tag') && 'border-red-500 ring-2 ring-red-200']" :placeholder="f[2]" :value="(eqForm.extra || {})[f[0]] || ''" @input="setExtra(f[0], $event.target.value)">
+              <template x-if="f[0]==='asset_tag' && eqDup('asset_tag')"><div class="mt-1 text-xs text-red-600 font-semibold"><i class="fa-solid fa-clone mr-1"></i>Ye asset tag pehle se hai: <button type="button" class="underline font-mono" @click="openDupEquipment(eqDup('asset_tag'))" x-text="'#' + eqDup('asset_tag').id + ' ' + eqDup('asset_tag').name"></button></div></template></div>
           </template>
         </div>
       </div>
@@ -1998,7 +2000,7 @@
           <div class="text-[11px] text-gray-500" x-show="impMapped.length">Columns recognised: <span class="text-gray-700" x-text="impMapped.join(', ')"></span><span x-show="impIgnored.length" class="text-amber-700" x-text="' · Ignored: ' + impIgnored.join(', ')"></span></div>
           <div class="flex flex-wrap gap-x-5 gap-y-2 text-xs" x-show="!impFinished">
             <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" x-model="impUpdate" @change="classifyImport()" :disabled="impBusy"> Update existing equipment when the row has its ID</label>
-            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" x-model="impSkipDup" @change="classifyImport()" :disabled="impBusy"> Skip rows whose serial number already exists</label>
+            <div class="flex items-center gap-2 text-amber-800"><i class="fa-solid fa-clone"></i> Duplicate serial number wali row kabhi add nahi hogi — pehle se registered ho to wahi machine update hogi (upar wala option on ho to), warna skip.</div>
           </div>
           <div class="flex gap-1 text-xs">
             <template x-for="f in [['all','All'],['issues','Errors & notes'],['ok','Ready']]" :key="f[0]">
@@ -2403,8 +2405,12 @@ const ERRORS = {
   SUPABASE_LIB_MISSING: 'Supabase library failed to load — check your internet connection.',
   'Failed to fetch': 'Network error — please check your internet connection.'
 };
-function friendlyError(err) { const m = (err && err.message) || String(err); for (const k in ERRORS) if (m.includes(k)) return ERRORS[k]; return m; }
+function friendlyError(err) { const m = (err && err.message) || String(err);
+  const dm = m.match(/DUPLICATE_(SERIAL|ASSET_TAG):([^|]*)\|([^\n"]*)/); if (dm) return 'Duplicate entry: ye ' + (dm[1] === 'SERIAL' ? 'serial number' : 'asset tag') + ' pehle se #' + dm[2] + ' ' + dm[3].trim() + ' me registered hai.';
+  for (const k in ERRORS) if (m.includes(k)) return ERRORS[k]; return m; }
 function safeUrl(url) { try { history.replaceState(null, '', url); } catch (e) { /* not allowed on file:// — ignore */ } }
+/* same rule as {P}__serial_key in SQL: letters+digits only, lower case; placeholders like N/A count as empty */
+const serialKey = v => { const k = String(v == null ? '' : v).replace(/[^A-Za-z0-9]/g, '').toLowerCase(); return ['na','nil','none','null','0','unknown','notavailable','nserial','noserial'].includes(k) ? '' : k; };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 
 /* ----------------------------------------------------------------------------
@@ -2421,6 +2427,12 @@ const LocalDB = (() => {
   const nowISO = () => new Date().toISOString();
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id' + Date.now() + Math.random().toString(16).slice(2));
   const fail = code => { throw new Error(code); };
+  const dupCheck = (db, d) => {
+    const k = serialKey(d.serial); const id = d.id || null;
+    const a = k && db.equipment.find(x => x.id !== id && serialKey(x.serial) === k); if (a) fail('DUPLICATE_SERIAL:' + a.id + '|' + a.name);
+    const t = 'extra' in d ? serialKey((d.extra || {}).asset_tag) : '';
+    const b = t && db.equipment.find(x => x.id !== id && serialKey((x.extra || {}).asset_tag) === t); if (b) fail('DUPLICATE_ASSET_TAG:' + b.id + '|' + b.name);
+  };
   const EQ_FIELDS = ['name','category','manufacturer','model','serial','department','location','status','contract_type','contract_from','contract_to','criticality','consumables','last_maint','next_maint','calibration_done','next_calibration','img_front','img_back','img_label'];
   function seed() {
     const t = nowISO(); const d = n => { const x = new Date(); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
@@ -2504,6 +2516,7 @@ const LocalDB = (() => {
     admin_data({ p_token }) { const db = load(); const me = auth(db, p_token, 'hub'); const docs = db.documents || []; return { equipment: db.equipment.map(e => Object.assign(noImg(e), { doc_count: docs.filter(d => d.equipment_id === e.id).length })), complaints: can(me, 'complaint_view') ? db.complaints.slice().sort(byOpenDesc).map(c => cJson(db, c)) : [], users: db.users.filter(u => me.role === 'admin' || u.role === 'technician' || u.id === me.id).map(userJson), settings: db.settings }; },
     save_equipment({ p_token, p_data: d }) {
       const db = load(); const u = auth(db, p_token, 'equip_add|equip_edit'); if (!String(d.name || '').trim()) fail('NAME_REQUIRED');
+      dupCheck(db, d);
       let e = d.id && db.equipment.find(x => x.id === d.id);
       if (!can(u, e ? 'equip_edit' : 'equip_add')) fail('FORBIDDEN');
       if (!e) { e = { id: String(db.eqSeq++), created_at: nowISO() }; db.equipment.unshift(e); }
@@ -3079,8 +3092,17 @@ function medEquipApp() {
         img.src = url;
       });
     },
+    eqDup(field) {
+      const f = this.eqForm; if (!f) return null;
+      const get = e => field === 'serial' ? e.serial : (e.extra || {}).asset_tag;
+      const k = serialKey(get(f)); if (!k) return null;
+      return this.equipment.find(e => e.id !== f.id && serialKey(get(e)) === k) || null;
+    },
+    openDupEquipment(e) { if (!e || !confirm('Form band karke pehle se registered #' + e.id + ' ' + e.name + ' kholein?')) return; this.openEditEquipment(e); },
     async saveEquipment() {
       const f = this.eqForm;
+      const dup = this.eqDup('serial') || (MOD.key === 'it' && this.eqDup('asset_tag'));
+      if (dup) return this.toast('Duplicate entry nahi ho sakti — ye machine pehle se #' + dup.id + ' ' + dup.name + ' me registered hai.', 'warn');
       if (!f.id && MOD.photosRequired && this.PHOTO_FIELDS.some(([, k]) => !f[k])) return this.toast('All three photos (front, back, label) are required.', 'warn');
       if (f.contract_from && f.contract_to && f.contract_to < f.contract_from) return this.toast('"Contract To" cannot be before "Contract From".', 'warn');
       this.eqSaving = true;
@@ -3540,22 +3562,26 @@ function medEquipApp() {
       return { row: rowNo, data: d, present, msgs, baseMsgs: msgs.length, kind: 'new', state: 'ready', err: '', newId: '' };
     },
     classifyImport() {
-      const bySerial = {}; this.equipment.forEach(e => { const k = String(e.serial || '').trim().toLowerCase(); if (k) bySerial[k] = e; });
+      const bySerial = {}; this.equipment.forEach(e => { const k = serialKey(e.serial); if (k) bySerial[k] = e; });
       const seen = {};
       this.impRows.forEach(r => {
         if (r.state === 'done') return;
         r.msgs = r.msgs.slice(0, r.baseMsgs); r.state = 'ready'; r.err = '';
-        const d = r.data, sk = d.serial.toLowerCase();
+        const d = r.data, sk = serialKey(d.serial);
+        if (r.autoId) { d.id = ''; r.autoId = false; }
         if (!d.name) { r.kind = 'error'; r.msgs.push('Name is empty'); return; }
+        if (!d.id && sk && bySerial[sk] && !seen[sk]) { d.id = bySerial[sk].id; r.autoId = true; r.msgs.push('Serial already registered as #' + d.id + ' ' + bySerial[sk].name + (this.impUpdate ? ' — will update it, no new entry' : ' — skipped')); }
         const ex = d.id && this.equipmentById(d.id);
         if (ex) {
           r.kind = this.impUpdate ? 'update' : 'skip';
-          if (!this.impUpdate) r.msgs.push('ID #' + d.id + ' already exists — skipped (updates are off)');
+          if (!this.impUpdate) { r.kind = r.autoId ? 'dup' : 'skip'; if (!r.autoId) r.msgs.push('ID #' + d.id + ' already exists — skipped (updates are off)'); }
+          else if (sk && bySerial[sk] && bySerial[sk].id !== d.id) { r.kind = 'dup'; r.msgs.push('Serial belongs to another machine #' + bySerial[sk].id + ' ' + bySerial[sk].name); }
+          else if (sk && seen[sk]) { r.kind = 'dup'; r.msgs.push('Same serial as row ' + seen[sk]); }
         } else {
           if (d.id) r.msgs.push('ID #' + d.id + ' not found — will be added as a new machine with a new ID');
           r.kind = 'new';
-          if (sk && seen[sk]) { r.kind = this.impSkipDup ? 'dup' : 'new'; r.msgs.push('Same serial as row ' + seen[sk]); }
-          else if (sk && bySerial[sk]) { r.kind = this.impSkipDup ? 'dup' : 'new'; r.msgs.push('Serial already registered as #' + bySerial[sk].id + ' ' + bySerial[sk].name); }
+          if (sk && seen[sk]) { r.kind = 'dup'; r.msgs.push('Same serial as row ' + seen[sk]); }
+          else if (sk && bySerial[sk]) { r.kind = 'dup'; r.msgs.push('Serial already registered as #' + bySerial[sk].id + ' ' + bySerial[sk].name); }
         }
         if (sk && !seen[sk]) seen[sk] = r.row;
       });
